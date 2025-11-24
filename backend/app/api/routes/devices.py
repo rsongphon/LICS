@@ -1,4 +1,6 @@
+import secrets
 import uuid
+from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -6,13 +8,17 @@ from sqlmodel import Session
 
 from app import crud
 from app.api import deps
-from app.models import User
+from app.core import security
+from app.core.config import settings
+from app.models import User, Token, Device
 from app.schemas.device import (
     DeviceCreate,
     DevicePublic,
     DeviceRegister,
     DevicesPublic,
     DeviceUpdate,
+    DeviceRegisterResponse,
+    DeviceAuth,
 )
 
 router = APIRouter()
@@ -33,21 +39,11 @@ def read_devices(
     return DevicesPublic(data=devices, count=count)
 
 
-@router.post("/register", response_model=DevicePublic)
+@router.post("/register", response_model=DeviceRegisterResponse)
 def register_device(
     *,
     session: Session = Depends(deps.get_db),
     device_in: DeviceRegister,
-    # Registration might be open or require a shared secret.
-    # For Phase 1, let's assume it's open or requires a simplified auth if specified in plan.
-    # Plan says: "Auth: Required (Shared Secret in Header: Authorization: Bearer <REGISTRATION_SECRET>)"
-    # But for now, let's make it open or require admin user if we want to test easily via Swagger.
-    # Actually, the plan says "An external service (simulating a device) can POST to /api/devices/register".
-    # This implies it might not have a user token.
-    # However, implementing the shared secret check might be complex without a proper dependency.
-    # Let's implement it as an open endpoint for now (or check a header manually) to unblock.
-    # Or better, let's require a superuser/admin for manual registration via UI, 
-    # and for devices, they might use a different endpoint or we skip auth for now as per "Issue: The /api/devices/register endpoint is unauthenticated... acceptable for Phase 1".
 ) -> Any:
     """
     Register a new device.
@@ -57,11 +53,63 @@ def register_device(
     if device:
         raise HTTPException(status_code=400, detail="Device already registered")
     
+    # Generate API Key
+    api_key = secrets.token_urlsafe(32)
+    api_key_hash = security.get_password_hash(api_key)
+    
     # Create device
-    # We need to convert DeviceRegister to DeviceCreate
-    device_create = DeviceCreate.model_validate(device_in)
-    device = crud.create_device(session=session, device_in=device_create)
-    return device
+    device = Device.model_validate(device_in, update={"device_api_key_hash": api_key_hash})
+    session.add(device)
+    session.commit()
+    session.refresh(device)
+    
+    # Return device with plaintext key
+    response_data = device.model_dump()
+    response_data["device_api_key"] = api_key
+    response = DeviceRegisterResponse.model_validate(response_data)
+    return response
+
+
+@router.post("/auth", response_model=Token)
+def auth_device(
+    *,
+    session: Session = Depends(deps.get_db),
+    device_auth: DeviceAuth,
+) -> Any:
+    """
+    Authenticate a device and return a JWT.
+    """
+    device = crud.get_device_by_device_id(session=session, device_id=device_auth.device_id)
+    if not device:
+        raise HTTPException(status_code=400, detail="Incorrect device ID or API key")
+    
+    if not device.device_api_key_hash or not security.verify_password(device_auth.device_api_key, device.device_api_key_hash):
+        raise HTTPException(status_code=400, detail="Incorrect device ID or API key")
+    
+    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    return Token(
+        access_token=security.create_access_token(
+            device.id, expires_delta=access_token_expires
+        ),
+        token_type="bearer",
+    )
+
+
+@router.put("/heartbeat", response_model=Any)
+def heartbeat(
+    *,
+    session: Session = Depends(deps.get_db),
+    current_device: Device = Depends(deps.get_current_device),
+) -> Any:
+    """
+    Update device heartbeat.
+    """
+    current_device.last_seen = datetime.utcnow()
+    current_device.status = "online"
+    session.add(current_device)
+    session.commit()
+    session.refresh(current_device)
+    return {"status": "ok"}
 
 
 @router.get("/{id}", response_model=DevicePublic)

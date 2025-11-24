@@ -148,6 +148,22 @@ services:
       # Enable redirection for HTTP and HTTPS
       - traefik.http.routers.${STACK_NAME?Variable not set}-backend-http.middlewares=https-redirect
 
+  virtual-pi:
+    build:
+      context: ./edge
+    restart: always
+    networks:
+      - default
+    depends_on:
+      - backend
+      - mqtt
+    environment:
+      - BACKEND_URL=http://backend:8000
+      - MQTT_BROKER=mqtt
+      - MQTT_PORT=1883
+    volumes:
+      - ./edge:/app
+
   frontend:
     image: '${DOCKER_IMAGE_FRONTEND?Variable not set}:${TAG-latest}'
     restart: always

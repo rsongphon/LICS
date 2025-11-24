@@ -33,3 +33,10 @@ class DeviceRegister(SQLModel):
     location: str | None = None
     description: str | None = None
     capabilities: dict[str, Any] = Field(default_factory=dict)
+
+class DeviceRegisterResponse(DevicePublic):
+    device_api_key: str
+
+class DeviceAuth(SQLModel):
+    device_id: str
+    device_api_key: str

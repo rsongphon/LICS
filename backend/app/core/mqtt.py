@@ -25,8 +25,12 @@ class MQTTClient:
     def on_connect(self, client, userdata, flags, rc):
         if rc == 0:
             logger.info("Connected to MQTT broker")
+            self.subscribe("devices/+/status", self.on_status_message)
         else:
             logger.error(f"Failed to connect to MQTT broker with code: {rc}")
+
+    def on_status_message(self, client, userdata, msg):
+        logger.info(f"Received status update on {msg.topic}: {msg.payload.decode()}")
 
     def on_disconnect(self, client, userdata, rc):
         if rc != 0:

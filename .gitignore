@@ -4,3 +4,8 @@ node_modules/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+edge/config.ini
+__pycache__/
+*.pyc
+.env

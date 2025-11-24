@@ -35,4 +35,4 @@ class Device(DeviceBase, table=True):
     registered_by: uuid.UUID | None = Field(default=None, foreign_key="user.id", nullable=True)
     # owner: "User" = Relationship(back_populates="devices") # If we want to link to user
     
-    api_key_hash: str | None = None
+    device_api_key_hash: str | None = Field(default=None, unique=True)
