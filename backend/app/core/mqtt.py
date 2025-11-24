@@ -1,6 +1,12 @@
 import logging
 import paho.mqtt.client as mqtt
+import json
+import uuid
+from sqlmodel import Session
 from app.core.config import settings
+from app.core.db import engine
+from app import crud
+from app.models.experiment_deployment import DeploymentStatus
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +37,32 @@ class MQTTClient:
 
     def on_status_message(self, client, userdata, msg):
         logger.info(f"Received status update on {msg.topic}: {msg.payload.decode()}")
+        try:
+            payload = json.loads(msg.payload.decode())
+            deployment_id = payload.get("deployment_id")
+            status = payload.get("status")
+            error = payload.get("error")
+            
+            if deployment_id and status:
+                with Session(engine) as session:
+                    # Map status string to Enum
+                    status_enum = None
+                    if status == "running":
+                        status_enum = DeploymentStatus.RUNNING
+                    elif status == "completed":
+                        status_enum = DeploymentStatus.COMPLETED
+                    elif status == "failed":
+                        status_enum = DeploymentStatus.FAILED
+                    
+                    if status_enum:
+                        crud.update_deployment_status(
+                            session=session, 
+                            deployment_id=uuid.UUID(deployment_id), 
+                            status=status_enum,
+                            error_log=error
+                        )
+        except Exception as e:
+            logger.error(f"Error processing status message: {e}")
 
     def on_disconnect(self, client, userdata, rc):
         if rc != 0:

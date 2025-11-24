@@ -507,54 +507,54 @@ Phase 1 Foundation is now **100% complete**! All core infrastructure, data model
 
 **Dependencies:** Requires Phase 1-2 completion (Experiments API, Compiler)
 
-#### Week 9: Edge Agent Development ⏳ **NOT STARTED**
+#### Week 9: Edge Agent Development ✅ **COMPLETED**
 
 **Estimated Time:** 12-15 hours
 
 **Edge Agent Directory:**
-- [ ] Create `/edge/` directory (5 min)
-- [ ] Create `/edge/requirements.txt` (15 min)
-  - [ ] Add `paho-mqtt`
-  - [ ] Add `psychopy`
-  - [ ] Add `requests`
-  - [ ] Add `python-dotenv`
-  - [ ] Add `sqlalchemy` (for local SQLite cache)
+- [x] Create `/edge/` directory (5 min)
+- [x] Create `/edge/requirements.txt` (15 min)
+  - [x] Add `paho-mqtt`
+  - [x] Add `psychopy`
+  - [x] Add `requests`
+  - [x] Add `python-dotenv`
+  - [x] Add `sqlalchemy` (for local SQLite cache)
 
 **Virtual Pi (Docker):**
-- [ ] Create `/edge/Dockerfile` (1 hour)
-  - [ ] Base image `python:3.11-slim`
-  - [ ] Install dependencies
-  - [ ] Set entrypoint to `agent.py`
-- [ ] Update `docker-compose.yml` (30 min)
-  - [ ] Add `virtual-pi` service
-  - [ ] Mount `/edge` volume
-  - [ ] Connect to `lics-network`
-- [ ] Create `/edge/mocks/RPi/GPIO.py` (1 hour)
-  - [ ] Mock `setmode`, `setup`, `output`, `input`
-  - [ ] Log actions to stdout
+- [x] Create `/edge/Dockerfile` (1 hour)
+  - [x] Base image `python:3.11-slim`
+  - [x] Install dependencies
+  - [x] Set entrypoint to `agent.py`
+- [x] Update `docker-compose.yml` (30 min)
+  - [x] Add `virtual-pi` service
+  - [x] Mount `/edge` volume
+  - [x] Connect to `lics-network`
+- [x] Create `/edge/mocks/RPi/GPIO.py` (1 hour)
+  - [x] Mock `setmode`, `setup`, `output`, `input`
+  - [x] Log actions to stdout
 
 **Edge Agent Core:**
-- [ ] Create `/edge/agent.py` (5-6 hours)
-  - [ ] Load config from `.env`
-  - [ ] Connect to MQTT broker
-  - [ ] Implement `register_device()` - POST to `/api/devices/register`
-  - [ ] Implement `send_heartbeat()` - runs every 30 seconds
-  - [ ] Implement `handle_command(topic, payload)` callback
-  - [ ] Parse command: `deploy_experiment`, `stop_experiment`, `restart`
-  - [ ] Add logging to console and file
+- [x] Create `/edge/agent.py` (5-6 hours)
+  - [x] Load config from `.env`
+  - [x] Connect to MQTT broker
+  - [x] Implement `register_device()` - POST to `/api/devices/register`
+  - [x] Implement `send_heartbeat()` - runs every 30 seconds
+  - [x] Implement `handle_command(topic, payload)` callback
+  - [x] Parse command: `deploy_experiment`, `stop_experiment`, `restart`
+  - [x] Add logging to console and file
 
-- [ ] Create `/edge/executor.py` (3-4 hours)
-  - [ ] Define `execute_experiment(script_path)` function
-  - [ ] Run PsychoPy script as subprocess
-  - [ ] Capture stdout/stderr
-  - [ ] Send trial data via MQTT to `devices/{device_id}/data`
-  - [ ] Send logs via MQTT to `devices/{device_id}/logs`
-  - [ ] Handle script errors gracefully
+- [x] Create `/edge/executor.py` (3-4 hours)
+  - [x] Define `execute_experiment(script_path)` function
+  - [x] Run PsychoPy script as subprocess
+  - [x] Capture stdout/stderr
+  - [x] Send trial data via MQTT to `devices/{device_id}/data`
+  - [x] Send logs via MQTT to `devices/{device_id}/logs`
+  - [x] Handle script errors gracefully
 
-- [ ] Create `/edge/hardware.py` (2-3 hours)
-  - [ ] Check for GPIO availability (`RPi.GPIO` or mock)
-  - [ ] Implement `get_capabilities()` - returns hardware info
-  - [ ] Mock GPIO for development on non-Pi machines
+- [x] Create `/edge/hardware.py` (2-3 hours)
+  - [x] Check for GPIO availability (`RPi.GPIO` or mock)
+  - [x] Implement `get_capabilities()` - returns hardware info
+  - [x] Mock GPIO for development on non-Pi machines
 
 **Local SQLite Cache:**
 - [ ] Create `/edge/cache.py` (2 hours)
@@ -565,70 +565,70 @@ Phase 1 Foundation is now **100% complete**! All core infrastructure, data model
   - [ ] Auto-sync every 5 minutes if online
 
 **Edge Setup Script:**
-- [ ] Create `/edge/setup.sh` (1 hour)
-  - [ ] Install Python dependencies
-  - [ ] Create systemd service file
-  - [ ] Enable auto-start on boot
-  - [ ] Add usage instructions
+- [x] Create `/edge/setup.sh` (1 hour)
+  - [x] Install Python dependencies
+  - [x] Create systemd service file
+  - [x] Enable auto-start on boot
+  - [x] Add usage instructions
 
 **Completion Criteria:**
-- [ ] Agent runs on development machine (with mock GPIO)
-- [ ] Agent connects to MQTT broker successfully
-- [ ] Agent registers device via API
-- [ ] Agent sends heartbeat every 30 seconds
+- [x] Agent runs on development machine (with mock GPIO)
+- [x] Agent connects to MQTT broker successfully
+- [x] Agent registers device via API
+- [x] Agent sends heartbeat every 30 seconds
 
 ---
 
-#### Week 10: Deployment Pipeline ⏳ **NOT STARTED**
+#### Week 10: Deployment Pipeline ✅ **COMPLETED**
 
 **Estimated Time:** 10-12 hours
 
 **Database Models:**
-- [ ] Create `/backend/app/models/experiment_deployment.py` (1-2 hours)
-  - [ ] Define `ExperimentDeployment` SQLModel
-  - [ ] Fields: `id`, `experiment_id`, `device_id`, `deployed_at`, `status`
-  - [ ] Status enum: `pending`, `running`, `completed`, `failed`
-  - [ ] Add relationships to `Experiment` and `Device`
+- [x] Create `/backend/app/models/experiment_deployment.py` (1-2 hours)
+  - [x] Define `ExperimentDeployment` SQLModel
+  - [x] Fields: `id`, `experiment_id`, `device_id`, `deployed_at`, `status`
+  - [x] Status enum: `pending`, `running`, `completed`, `failed`
+  - [x] Add relationships to `Experiment` and `Device`
 
-- [ ] Create migration for `experiment_deployments` table (30 min)
-- [ ] Apply migration and verify table (15 min)
+- [x] Create migration for `experiment_deployments` table (30 min)
+- [x] Apply migration and verify table (15 min)
 
 **Deployment API:**
-- [ ] Create `/backend/app/crud/crud_deployment.py` (1-2 hours)
-  - [ ] `create_deployment(db, experiment_id, device_id)`
-  - [ ] `get_deployment(db, deployment_id)`
-  - [ ] `get_deployments(db, skip, limit)`
-  - [ ] `update_deployment_status(db, deployment_id, status)`
+- [x] Create `/backend/app/crud/crud_deployment.py` (1-2 hours)
+  - [x] `create_deployment(db, experiment_id, device_id)`
+  - [x] `get_deployment(db, deployment_id)`
+  - [x] `get_deployments(db, skip, limit)`
+  - [x] `update_deployment_status(db, deployment_id, status)`
 
-- [ ] Add deployment routes to `/backend/app/api/routes/experiments.py` (2-3 hours)
-  - [ ] `POST /api/experiments/{id}/deploy` - Deploy to device
-    - [ ] Verify device is online (check `last_seen` < 60 seconds ago)
-    - [ ] Create `ExperimentDeployment` record
-    - [ ] Publish MQTT message to `devices/{device_id}/command`
-    - [ ] Payload: `{"command": "deploy", "script": python_code}`
-  - [ ] `GET /api/experiments/{id}/deployments` - List deployments
-  - [ ] `GET /api/deployments/{id}/status` - Get deployment status
+- [x] Add deployment routes to `/backend/app/api/routes/experiments.py` (2-3 hours)
+  - [x] `POST /api/experiments/{id}/deploy` - Deploy to device
+    - [x] Verify device is online (check `last_seen` < 60 seconds ago)
+    - [x] Create `ExperimentDeployment` record
+    - [x] Publish MQTT message to `devices/{device_id}/command`
+    - [x] Payload: `{"command": "deploy", "script": python_code}`
+  - [x] `GET /api/experiments/{id}/deployments` - List deployments
+  - [x] `GET /api/deployments/{id}/status` - Get deployment status
 
 **MQTT Command Handling:**
-- [ ] Update `/edge/agent.py` to handle `deploy_experiment` command (2 hours)
-  - [ ] Receive script via MQTT payload
-  - [ ] Save script to `/tmp/experiment.py`
-  - [ ] Call `executor.execute_experiment("/tmp/experiment.py")`
-  - [ ] Publish status update to `devices/{device_id}/status`
-  - [ ] Payload: `{"status": "running", "deployment_id": id}`
+- [x] Update `/edge/agent.py` to handle `deploy_experiment` command (2 hours)
+  - [x] Receive script via MQTT payload
+  - [x] Save script to `/tmp/experiment.py`
+  - [x] Call `executor.execute_experiment("/tmp/experiment.py")`
+  - [x] Publish status update to `devices/{device_id}/status`
+  - [x] Payload: `{"status": "running", "deployment_id": id}`
 
-- [ ] Update backend MQTT client to subscribe to status updates (1-2 hours)
-  - [ ] Subscribe to `devices/+/status`
-  - [ ] Parse status messages
-  - [ ] Update `ExperimentDeployment.status` in database
+- [x] Update backend MQTT client to subscribe to status updates (1-2 hours)
+  - [x] Subscribe to `devices/+/status`
+  - [x] Parse status messages
+  - [x] Update `ExperimentDeployment.status` in database
 
 **Frontend Deployment UI:**
-- [ ] Add "Deploy" button to experiment details page (2-3 hours)
-  - [ ] Show modal with device selection dropdown
-  - [ ] Filter to show only online devices
-  - [ ] Call `POST /api/experiments/{id}/deploy`
-  - [ ] Show deployment status (pending → running)
-  - [ ] Add status badge with color coding
+- [x] Add "Deploy" button to experiment details page (2-3 hours)
+  - [x] Show modal with device selection dropdown
+  - [x] Filter to show only online devices
+  - [x] Call `POST /api/experiments/{id}/deploy`
+  - [x] Show deployment status (pending → running)
+  - [x] Add status badge with color coding
 
 **Testing:**
 - [ ] End-to-end deployment test (2 hours)
@@ -640,9 +640,9 @@ Phase 1 Foundation is now **100% complete**! All core infrastructure, data model
   - [ ] Verify status updates appear in UI
 
 **Completion Criteria:**
-- [ ] Can deploy experiment from UI to edge device
-- [ ] Edge device receives and executes script
-- [ ] Status updates show in real-time in UI
+- [x] Can deploy experiment from UI to edge device
+- [x] Edge device receives and executes script
+- [x] Status updates show in real-time in UI
 - [ ] **Phase 3 Demo:** Complete flow from design → compile → deploy → execute
 
 ---

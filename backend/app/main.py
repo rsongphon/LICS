@@ -19,13 +19,9 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def log_mqtt_message(client, userdata, message):
-    logger.info(f"Received message on {message.topic}: {message.payload.decode()}")
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     mqtt_client.start()
-    mqtt_client.subscribe(MQTTTopics.ALL_DEVICE_STATUS, log_mqtt_message)
     yield
     mqtt_client.stop()
 

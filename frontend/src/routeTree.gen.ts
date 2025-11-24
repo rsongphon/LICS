@@ -20,6 +20,7 @@ import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutExperimentsIndexRouteImport } from './routes/_layout/experiments/index'
 import { Route as LayoutDevicesIndexRouteImport } from './routes/_layout/devices/index'
+import { Route as LayoutDeploymentsIndexRouteImport } from './routes/_layout/deployments/index'
 import { Route as LayoutExperimentsCreateRouteImport } from './routes/_layout/experiments/create'
 import { Route as LayoutDevicesRegisterRouteImport } from './routes/_layout/devices/register'
 import { Route as LayoutBuilderIdRouteImport } from './routes/_layout/builder/$id'
@@ -82,6 +83,11 @@ const LayoutDevicesIndexRoute = LayoutDevicesIndexRouteImport.update({
   path: '/devices/',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutDeploymentsIndexRoute = LayoutDeploymentsIndexRouteImport.update({
+  id: '/deployments/',
+  path: '/deployments/',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutExperimentsCreateRoute = LayoutExperimentsCreateRouteImport.update({
   id: '/experiments/create',
   path: '/experiments/create',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/builder/$id': typeof LayoutBuilderIdRoute
   '/devices/register': typeof LayoutDevicesRegisterRoute
   '/experiments/create': typeof LayoutExperimentsCreateRoute
+  '/deployments': typeof LayoutDeploymentsIndexRoute
   '/devices': typeof LayoutDevicesIndexRoute
   '/experiments': typeof LayoutExperimentsIndexRoute
   '/devices/$deviceId/details': typeof LayoutDevicesDeviceIdDetailsRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/builder/$id': typeof LayoutBuilderIdRoute
   '/devices/register': typeof LayoutDevicesRegisterRoute
   '/experiments/create': typeof LayoutExperimentsCreateRoute
+  '/deployments': typeof LayoutDeploymentsIndexRoute
   '/devices': typeof LayoutDevicesIndexRoute
   '/experiments': typeof LayoutExperimentsIndexRoute
   '/devices/$deviceId/details': typeof LayoutDevicesDeviceIdDetailsRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/_layout/builder/$id': typeof LayoutBuilderIdRoute
   '/_layout/devices/register': typeof LayoutDevicesRegisterRoute
   '/_layout/experiments/create': typeof LayoutExperimentsCreateRoute
+  '/_layout/deployments/': typeof LayoutDeploymentsIndexRoute
   '/_layout/devices/': typeof LayoutDevicesIndexRoute
   '/_layout/experiments/': typeof LayoutExperimentsIndexRoute
   '/_layout/devices/$deviceId/details': typeof LayoutDevicesDeviceIdDetailsRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/builder/$id'
     | '/devices/register'
     | '/experiments/create'
+    | '/deployments'
     | '/devices'
     | '/experiments'
     | '/devices/$deviceId/details'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/builder/$id'
     | '/devices/register'
     | '/experiments/create'
+    | '/deployments'
     | '/devices'
     | '/experiments'
     | '/devices/$deviceId/details'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/_layout/builder/$id'
     | '/_layout/devices/register'
     | '/_layout/experiments/create'
+    | '/_layout/deployments/'
     | '/_layout/devices/'
     | '/_layout/experiments/'
     | '/_layout/devices/$deviceId/details'
@@ -329,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutDevicesIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/deployments/': {
+      id: '/_layout/deployments/'
+      path: '/deployments'
+      fullPath: '/deployments'
+      preLoaderRoute: typeof LayoutDeploymentsIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/experiments/create': {
       id: '/_layout/experiments/create'
       path: '/experiments/create'
@@ -389,6 +408,7 @@ interface LayoutRouteChildren {
   LayoutBuilderIdRoute: typeof LayoutBuilderIdRoute
   LayoutDevicesRegisterRoute: typeof LayoutDevicesRegisterRoute
   LayoutExperimentsCreateRoute: typeof LayoutExperimentsCreateRoute
+  LayoutDeploymentsIndexRoute: typeof LayoutDeploymentsIndexRoute
   LayoutDevicesIndexRoute: typeof LayoutDevicesIndexRoute
   LayoutExperimentsIndexRoute: typeof LayoutExperimentsIndexRoute
   LayoutDevicesDeviceIdDetailsRoute: typeof LayoutDevicesDeviceIdDetailsRoute
@@ -405,6 +425,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutBuilderIdRoute: LayoutBuilderIdRoute,
   LayoutDevicesRegisterRoute: LayoutDevicesRegisterRoute,
   LayoutExperimentsCreateRoute: LayoutExperimentsCreateRoute,
+  LayoutDeploymentsIndexRoute: LayoutDeploymentsIndexRoute,
   LayoutDevicesIndexRoute: LayoutDevicesIndexRoute,
   LayoutExperimentsIndexRoute: LayoutExperimentsIndexRoute,
   LayoutDevicesDeviceIdDetailsRoute: LayoutDevicesDeviceIdDetailsRoute,

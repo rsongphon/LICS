@@ -1,7 +1,7 @@
 import { Box, Flex, Icon, Text } from "@chakra-ui/react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link as RouterLink } from "@tanstack/react-router"
-import { FiActivity, FiCpu, FiHome, FiSettings, FiUsers } from "react-icons/fi"
+import { FiActivity, FiCpu, FiHome, FiSettings, FiUsers, FiSend } from "react-icons/fi"
 import type { IconType } from "react-icons/lib"
 
 import type { UserPublic } from "@/client"
@@ -10,6 +10,7 @@ const items = [
   { icon: FiHome, title: "Dashboard", path: "/" },
   { icon: FiActivity, title: "Experiments", path: "/experiments" },
   { icon: FiCpu, title: "Devices", path: "/devices" },
+  { icon: FiSend, title: "Deployments", path: "/deployments" },
   { icon: FiSettings, title: "User Settings", path: "/settings" },
 ]
 

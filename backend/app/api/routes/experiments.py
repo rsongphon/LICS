@@ -12,7 +12,13 @@ from app.schemas.experiment import (
     ExperimentPublic,
     ExperimentsPublic,
     ExperimentUpdate,
+    ExperimentDeploy,
+    ExperimentScript,
 )
+from app.core.mqtt import mqtt_client
+from app.core.mqtt_topics import MQTTTopics
+from app.models import Device
+import json
 
 router = APIRouter()
 
@@ -151,3 +157,63 @@ def compile_experiment(
         session=session, db_experiment=experiment, experiment_in=experiment_update
     )
     return experiment
+
+
+@router.post("/{id}/deploy", status_code=202)
+def deploy_experiment(
+    *,
+    session: Session = Depends(deps.get_db),
+    id: uuid.UUID,
+    deploy_in: ExperimentDeploy,
+    current_user: User = Depends(deps.get_current_active_user),
+) -> Any:
+    """
+    Deploy experiment to a device.
+    """
+    experiment = crud.get_experiment(session=session, experiment_id=id)
+    if not experiment:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    
+    device = crud.get_device(session=session, device_id=deploy_in.device_id)
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+        
+    if device.status != "online":
+         raise HTTPException(status_code=400, detail="Device is not online")
+
+    # Create deployment record
+    deployment = crud.create_deployment(
+        session=session, experiment_id=experiment.id, device_id=device.id
+    )
+    
+    # Publish MQTT command
+    # Note: device.device_id is the string ID (e.g. MAC), device.id is the UUID
+    topic = MQTTTopics.DEVICE_COMMAND.format(device_id=device.device_id)
+    payload = {
+        "action": "run",
+        "experiment_id": str(experiment.id),
+        "deployment_id": str(deployment.id)
+    }
+    mqtt_client.publish(topic, json.dumps(payload))
+    
+    return {"status": "accepted", "deployment_id": deployment.id}
+
+
+@router.get("/{id}/script", response_model=ExperimentScript)
+def get_experiment_script(
+    *,
+    session: Session = Depends(deps.get_db),
+    id: uuid.UUID,
+    current_device: Device = Depends(deps.get_current_device),
+) -> Any:
+    """
+    Get experiment script (for devices).
+    """
+    experiment = crud.get_experiment(session=session, experiment_id=id)
+    if not experiment:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+        
+    if not experiment.python_code:
+        raise HTTPException(status_code=400, detail="Experiment not compiled")
+        
+    return ExperimentScript(python_code=experiment.python_code)

@@ -27,3 +27,9 @@ class ExperimentPublic(ExperimentBase):
 class ExperimentsPublic(SQLModel):
     data: list[ExperimentPublic]
     count: int
+
+class ExperimentDeploy(SQLModel):
+    device_id: uuid.UUID
+
+class ExperimentScript(SQLModel):
+    python_code: str

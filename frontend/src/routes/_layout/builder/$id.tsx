@@ -20,6 +20,7 @@ import BuilderCanvas from "../../../components/psychopy/BuilderCanvas"
 import CodePreview from "../../../components/psychopy/CodePreview"
 import ComponentPalette from "../../../components/psychopy/ComponentPalette"
 import PropertiesPanel from "../../../components/psychopy/PropertiesPanel"
+import DeployModal from "../../../components/psychopy/DeployModal"
 import { toaster } from "../../../components/ui/toaster"
 import { useBuilderStore } from "../../../stores/BuilderStore"
 
@@ -167,6 +168,10 @@ function BuilderPage() {
             >
               <FaPlay style={{ marginRight: "8px" }} /> Compile
             </Button>
+            <DeployModal
+              experimentId={id}
+              experimentName={experiment?.name || "Experiment"}
+            />
           </HStack>
         </Flex>
 
