@@ -50,20 +50,71 @@ trialClock = core.Clock()
 
 # Create some handy timers
 globalClock = core.Clock()  # to track the time since experiment started
-routineTimer = core.Clock()  # to track time remaining of each (possibly non-slip) routine 
+routineTimer = core.Clock()  # to track time remaining of each (possibly non-slip) routine
 defaultKeyboard = event.Keyboard(backend='ptb')  # initialize a default keyboard
 
-# --- Main Loop ---
-# For now, just a placeholder loop
+# --- Main Experiment Logic ---
+{% if touch_task_info and touch_task_info.has_touch_task %}
+# =============================================================================
+# TOUCH TASK MODE
+# This experiment contains touch task components that require special handling
+# =============================================================================
+
+# Show start screen(s) if present
+{% for start_screen in touch_task_info.start_screens %}
+print("Showing start screen: {{ start_screen }}")
+if not show_start_screen_{{ start_screen }}():
+    print("Start screen cancelled - exiting")
+    win.close()
+    core.quit()
+{% endfor %}
+
+# Initialize and run touch task controller(s)
+{% for controller in touch_task_info.controllers %}
+{% if controller in touch_task_info.controller_target_map %}
+# Link controller '{{ controller }}' to target '{{ touch_task_info.controller_target_map[controller] }}'
+{{ controller }}_instance = TouchTaskController_{{ controller }}(win, {{ touch_task_info.controller_target_map[controller] }})
+{{ controller }}_data = {{ controller }}_instance.run()
+
+# Save trial data to file
+import json
+data_filename = f"{expName}_{{ controller }}_{time.strftime('%Y%m%d_%H%M%S')}.json"
+try:
+    with open(data_filename, 'w') as f:
+        json.dump({
+            'experiment': expName,
+            'controller': '{{ controller }}',
+            'target': '{{ touch_task_info.controller_target_map[controller] }}',
+            'timestamp': time.strftime('%Y-%m-%d %H:%M:%S'),
+            'trials': {{ controller }}_data
+        }, f, indent=2)
+    print(f"Trial data saved to: {data_filename}")
+except Exception as e:
+    print(f"Error saving trial data: {e}")
+
+{% else %}
+# WARNING: Controller '{{ controller }}' has no connected touch_target!
+# Please connect a touch_target to the controller via an edge in the builder.
+print("WARNING: Controller {{ controller }} has no connected touch_target - skipping")
+{% endif %}
+{% endfor %}
+
+{% else %}
+# =============================================================================
+# STANDARD MODE
+# Simple event loop for experiments without touch task components
+# =============================================================================
 running = True
 while running:
     # Check for quit (typically the Esc key)
     if defaultKeyboard.getKeys(keyList=["escape"]):
         core.quit()
-    
+
     # Flip the window
     win.flip()
+{% endif %}
 
 # End of experiment
+print("Experiment complete")
 win.close()
 core.quit()

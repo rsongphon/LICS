@@ -1,0 +1,90 @@
+# --- Routine Component: {{ node.label }} ---
+{% if props.skipIf %}
+# Check skip condition
+{{ node.label }}_skip = {{ props.skipIf }}
+if {{ node.label }}_skip:
+    continueRoutine = False
+else:
+{% endif %}
+    # Initialize routine
+    {{ node.label }}_clock = core.Clock()
+    t = 0
+    frameN = -1
+    continueRoutine = True
+    {{ node.label }}_started = False
+    {{ node.label }}_finished = False
+
+    # Routine parameters
+    {{ node.label }}_start_time = {{ props.startTime }}
+    {{ node.label }}_duration = {{ props.duration }}
+    {{ node.label }}_max_duration = {{ props.maxDuration }}
+    {{ node.label }}_force_ended = {{ props.forceEnded | python_val }}
+    {{ node.label }}_save_data = {{ props.saveData | python_val }}
+
+    {% if props.backgroundImage %}
+    # Set background image
+    {{ node.label }}_background = visual.ImageStim(
+        win=win,
+        image={{ props.backgroundImage | python_val }},
+        pos=(0, 0),
+        size=None,  # Use image size
+    )
+    {{ node.label }}_background.setAutoDraw(True)
+    {% endif %}
+
+    {% if props.backgroundColor != '$[0, 0, 0]' %}
+    # Set background color
+    win.setColor({{ props.backgroundColor }})
+    {% endif %}
+
+    # Component list for this routine
+    {% if props.components %}
+    {{ node.label }}_component_ids = {{ props.components | python_val }}.split(',')
+    {{ node.label }}_components = []
+    for comp_id in {{ node.label }}_component_ids:
+        # Components will be referenced here
+        pass
+    {% endif %}
+
+    # Routine loop
+    while continueRoutine:
+        # Get current time
+        t = {{ node.label }}_clock.getTime()
+        frameN = frameN + 1
+
+        # Start routine if needed
+        if not {{ node.label }}_started and t >= {{ node.label }}_start_time:
+            {{ node.label }}_started = True
+            if {{ node.label }}_save_data:
+                thisExp.addData('{{ node.label }}.started', globalClock.getTime())
+
+        # Check for timeout
+        if {{ node.label }}_max_duration > 0:
+            if t >= {{ node.label }}_max_duration:
+                continueRoutine = False
+                {{ node.label }}_finished = True
+
+        # Check for force end
+        if {{ node.label }}_force_ended:
+            if endExpNow or defaultKeyboard.getKeys(keyList=["escape"]):
+                core.quit()
+
+        # Refresh screen if continuing
+        if continueRoutine:
+            win.flip()
+
+    # Routine ended
+    if {{ node.label }}_save_data:
+        thisExp.addData('{{ node.label }}.stopped', globalClock.getTime())
+
+    {% if props.backgroundImage %}
+    # Remove background
+    {{ node.label }}_background.setAutoDraw(False)
+    {% endif %}
+
+    {% if props.backgroundColor != '$[0, 0, 0]' %}
+    # Reset background color
+    win.setColor([0, 0, 0])
+    {% endif %}
+{% if props.skipIf %}
+{% endif %}

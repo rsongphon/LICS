@@ -1,0 +1,53 @@
+# --- Start Screen Component: {{ node.data.label }} ---
+{% if props.image_path %}
+{{ node.data.label }}_image = visual.ImageStim(
+    win=win,
+    name='{{ node.data.label }}_image',
+    image={{ props.image_path | python_val }},
+    pos=(0, 0),
+    size=None
+)
+{% endif %}
+
+def show_start_screen_{{ node.data.label }}():
+    """Display start screen and wait for touch to begin experiment"""
+    mouse = event.Mouse(win=win)
+    mouse.clickReset()
+
+    # Create placeholder text if no image provided
+    {% if not props.image_path %}
+    placeholder_text = visual.TextStim(
+        win=win,
+        text='Touch to Start',
+        color='white',
+        height=0.1,
+        pos=(0, 0)
+    )
+    {% endif %}
+
+    while True:
+        # Set background color
+        win.color = {{ props.background_color | default('black') | python_val }}
+
+        # Draw start image or placeholder
+        {% if props.image_path %}
+        {{ node.data.label }}_image.draw()
+        {% else %}
+        placeholder_text.draw()
+        {% endif %}
+
+        win.flip()
+
+        # Check for touch/click
+        buttons = mouse.getPressed()
+        if buttons[0]:  # Left button / touch
+            # Wait for release to avoid immediate trigger
+            while mouse.getPressed()[0]:
+                core.wait(0.01)
+            return True
+
+        # Check for escape key
+        if event.getKeys(['escape']):
+            return False
+
+        core.wait(0.01)

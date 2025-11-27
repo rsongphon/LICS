@@ -1,0 +1,264 @@
+# --- Touch Task Controller Component: {{ node.data.label }} ---
+
+# GPIO Setup
+{% if props.gpio_enabled | default(True) %}
+try:
+    import RPi.GPIO as GPIO
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setup({{ props.gpio_pin | default(17) }}, GPIO.OUT)
+    GPIO.output({{ props.gpio_pin | default(17) }}, GPIO.LOW)
+    _GPIO_AVAILABLE_{{ node.data.label }} = True
+    print("GPIO initialized on pin {{ props.gpio_pin | default(17) }}")
+except ImportError:
+    print("RPi.GPIO not available - GPIO functions disabled")
+    _GPIO_AVAILABLE_{{ node.data.label }} = False
+except Exception as e:
+    print(f"GPIO initialization error: {e}")
+    _GPIO_AVAILABLE_{{ node.data.label }} = False
+{% else %}
+_GPIO_AVAILABLE_{{ node.data.label }} = False
+{% endif %}
+
+# Sound Setup
+{% if props.success_sound | default('ding') == 'ding' %}
+_success_sound_{{ node.data.label }} = sound.Sound('A', secs=0.2, stereo=True)
+{% else %}
+_success_sound_{{ node.data.label }} = sound.Sound({{ props.success_sound | python_val }})
+{% endif %}
+
+{% if props.fail_sound | default('alarm') == 'alarm' %}
+_fail_sound_{{ node.data.label }} = sound.Sound('C', secs=0.5, stereo=True)
+{% else %}
+_fail_sound_{{ node.data.label }} = sound.Sound({{ props.fail_sound | python_val }})
+{% endif %}
+
+
+class TouchTaskController_{{ node.data.label }}:
+    """
+    Controller for primate touch task with adaptive difficulty.
+    Manages trial logic, GPIO control, sound feedback, and data recording.
+    """
+
+    def __init__(self, win, target):
+        self.win = win
+        self.target = target
+        self.mouse = event.Mouse(win=win)
+
+        # Task parameters
+        self.timeout_seconds = {{ props.timeout_seconds | default(30) | float }}
+        self.successes_to_progress = {{ props.successes_to_progress | default(10) | int }}
+        self.size_reduction_percent = {{ props.size_reduction_percent | default(10) | float }}
+        self.min_size_percent = {{ props.min_size_percent | default(5) | float }}
+        self.inter_trial_delay = {{ props.inter_trial_delay | default(1.0) | float }}
+
+        # GPIO parameters
+        self.gpio_enabled = {{ props.gpio_enabled | default(True) | python_val }}
+        self.gpio_pin = {{ props.gpio_pin | default(17) | int }}
+        self.gpio_pulse_duration = {{ props.gpio_pulse_duration | default(0.5) | float }}
+
+        # State tracking
+        self.success_count = 0
+        self.total_successes = 0
+        self.total_fails = 0
+        self.difficulty_level = 1
+        self.trial_number = 0
+        self.running = True
+        self.trial_data = []
+
+    def trigger_gpio(self):
+        """Send a pulse to GPIO pin for reward delivery"""
+        if not self.gpio_enabled or not _GPIO_AVAILABLE_{{ node.data.label }}:
+            print("GPIO pulse skipped (disabled or unavailable)")
+            return
+        try:
+            GPIO.output(self.gpio_pin, GPIO.HIGH)
+            core.wait(self.gpio_pulse_duration)
+            GPIO.output(self.gpio_pin, GPIO.LOW)
+            print(f"GPIO pulse sent: pin {self.gpio_pin}, duration {self.gpio_pulse_duration}s")
+        except Exception as e:
+            print(f"GPIO error: {e}")
+
+    def play_success(self):
+        """Play success sound and trigger GPIO"""
+        _success_sound_{{ node.data.label }}.play()
+        self.trigger_gpio()
+
+    def play_fail(self):
+        """Play failure sound"""
+        _fail_sound_{{ node.data.label }}.play()
+
+    def record_trial(self, outcome, response_time, touch_pos):
+        """Record trial data for later analysis"""
+        target_data = self.target.get_data()
+        trial = {
+            'trial_number': self.trial_number,
+            'timestamp': time.time(),
+            'outcome': outcome,
+            'response_time': response_time,
+            'touch_x': touch_pos[0] if touch_pos else None,
+            'touch_y': touch_pos[1] if touch_pos else None,
+            'target_x': target_data['position_x'],
+            'target_y': target_data['position_y'],
+            'target_size_percent': target_data['size_percent'],
+            'target_width': target_data['width'],
+            'target_height': target_data['height'],
+            'difficulty_level': self.difficulty_level,
+            'success_count': self.success_count,
+            'total_successes': self.total_successes,
+            'total_fails': self.total_fails
+        }
+        self.trial_data.append(trial)
+        print(f"Trial {self.trial_number}: {outcome} (RT: {response_time:.3f}s, "
+              f"Level: {self.difficulty_level}, Success streak: {self.success_count})")
+
+    def check_difficulty_progression(self):
+        """Check if difficulty should increase based on success count"""
+        if self.success_count >= self.successes_to_progress:
+            if self.target.shrink(self.size_reduction_percent, self.min_size_percent):
+                self.difficulty_level += 1
+                self.success_count = 0
+                print(f"=== Difficulty increased to level {self.difficulty_level} ===")
+                print(f"    Target size: {self.target.current_size_percent:.1f}%")
+                return True
+            else:
+                print(f"At minimum size ({self.min_size_percent}%), cannot shrink further")
+        return False
+
+    def run_trial(self):
+        """
+        Run a single trial. Wait for touch or timeout.
+        Returns: (outcome, response_time, touch_position)
+        """
+        self.trial_number += 1
+        self.mouse.clickReset()
+        trial_clock = core.Clock()
+        trial_clock.reset()
+
+        # Set black background
+        self.win.color = 'black'
+
+        # Draw target and flip
+        self.target.draw()
+        self.win.flip()
+
+        # Trial loop - wait for response or timeout
+        while True:
+            # Check for escape key
+            if event.getKeys(['escape']):
+                self.running = False
+                return 'abort', 0, None
+
+            # Check for timeout
+            elapsed = trial_clock.getTime()
+            if self.timeout_seconds > 0 and elapsed >= self.timeout_seconds:
+                return 'fail_timeout', elapsed, None
+
+            # Check for touch/click
+            buttons = self.mouse.getPressed()
+            if buttons[0]:  # Left button / touch
+                touch_pos = self.mouse.getPos()
+                response_time = trial_clock.getTime()
+
+                # Wait for release
+                while self.mouse.getPressed()[0]:
+                    core.wait(0.01)
+
+                # Check if touch was inside target
+                if self.target.contains(touch_pos):
+                    return 'success', response_time, touch_pos
+                else:
+                    return 'fail_background', response_time, touch_pos
+
+            # Keep drawing (for smooth display)
+            self.target.draw()
+            self.win.flip()
+            core.wait(0.01)
+
+    def handle_outcome(self, outcome, response_time, touch_pos):
+        """Process trial outcome - visual feedback, sounds, state updates"""
+        if outcome == 'success':
+            # Visual feedback - green
+            self.target.draw(self.target.success_color)
+            self.win.flip()
+            # Sound and GPIO
+            self.play_success()
+            # Update counts
+            self.success_count += 1
+            self.total_successes += 1
+
+        elif outcome == 'fail_background':
+            # Visual feedback - red
+            self.target.draw(self.target.fail_color)
+            self.win.flip()
+            # Sound (no GPIO)
+            self.play_fail()
+            # Update counts (don't reset success_count)
+            self.total_fails += 1
+
+        elif outcome == 'fail_timeout':
+            # Sound only (no visual change for timeout)
+            self.play_fail()
+            # Update counts
+            self.total_fails += 1
+
+        # Record trial data
+        self.record_trial(outcome, response_time, touch_pos)
+
+        # Wait inter-trial delay
+        core.wait(self.inter_trial_delay)
+
+        # Check for difficulty progression (only after success updates)
+        if outcome == 'success':
+            self.check_difficulty_progression()
+
+        # Move target to new random position
+        self.target.randomize()
+
+    def run(self):
+        """Main task loop - runs until escape or external termination"""
+        print("=" * 50)
+        print("Touch Task Started")
+        print(f"  Timeout: {self.timeout_seconds}s")
+        print(f"  Successes to progress: {self.successes_to_progress}")
+        print(f"  Size reduction: {self.size_reduction_percent}%")
+        print(f"  Minimum size: {self.min_size_percent}%")
+        print(f"  GPIO enabled: {self.gpio_enabled}")
+        print("=" * 50)
+
+        # Initialize target at random position
+        self.target.randomize()
+
+        # Main trial loop
+        while self.running:
+            outcome, response_time, touch_pos = self.run_trial()
+            if outcome == 'abort':
+                break
+            self.handle_outcome(outcome, response_time, touch_pos)
+
+        # Summary
+        print("=" * 50)
+        print("Touch Task Ended")
+        print(f"  Total trials: {self.trial_number}")
+        print(f"  Total successes: {self.total_successes}")
+        print(f"  Total fails: {self.total_fails}")
+        print(f"  Final difficulty level: {self.difficulty_level}")
+        if self.trial_number > 0:
+            accuracy = self.total_successes / self.trial_number * 100
+            print(f"  Accuracy: {accuracy:.1f}%")
+        print("=" * 50)
+
+        # Cleanup GPIO
+        {% if props.gpio_enabled | default(True) %}
+        if _GPIO_AVAILABLE_{{ node.data.label }}:
+            try:
+                GPIO.cleanup()
+                print("GPIO cleanup complete")
+            except:
+                pass
+        {% endif %}
+
+        return self.trial_data
+
+
+# Controller will be instantiated in main loop with target reference
+# {{ node.data.label }} = TouchTaskController_{{ node.data.label }}(win, <target>)

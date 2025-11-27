@@ -1,88 +1,150 @@
-import { Input, VStack } from "@chakra-ui/react"
+import { Input, VStack, NativeSelect, HStack } from "@chakra-ui/react"
 import { useEffect, useRef } from "react"
 import { useForm } from "react-hook-form"
 import type { Node } from "reactflow"
 import { useBuilderStore } from "../../../stores/BuilderStore"
-import { Checkbox } from "../../ui/checkbox"
 import { Field } from "../../ui/field"
-
-interface KeyboardProperties {
-  allowed_keys: string
-  duration: number
-  store_correct: boolean
-  correct_answer: string
-}
+import { Checkbox } from "../../ui/checkbox"
+import { KeyboardComponentParams } from "../types"
 
 export const KeyboardPropertiesForm = ({ node }: { node: Node }) => {
   const { setNodeProps } = useBuilderStore()
-  const { register, watch, setValue } = useForm<KeyboardProperties>({
-    defaultValues: {
-      allowed_keys: node.data.allowed_keys || "space",
-      duration: node.data.duration || 0,
-      store_correct: node.data.store_correct || false,
-      correct_answer: node.data.correct_answer || "",
-    },
+
+  const defaultValues: KeyboardComponentParams = {
+    name: node.data.name || "key_resp",
+    startType: node.data.startType || "time (s)",
+    startVal: node.data.startVal || 0.0,
+    stopType: node.data.stopType || "duration (s)",
+    stopVal: node.data.stopVal || "",
+    startEstim: node.data.startEstim || "",
+    durationEstim: node.data.durationEstim || "",
+    saveStartStop: node.data.saveStartStop !== undefined ? node.data.saveStartStop : true,
+    syncScreenRefresh: node.data.syncScreenRefresh !== undefined ? node.data.syncScreenRefresh : true,
+    disabled: node.data.disabled || false,
+
+    allowedKeys: node.data.allowedKeys || [], // TODO: Handle string vs list
+    registerOn: node.data.registerOn || "press",
+    forceEndRoutine: node.data.forceEndRoutine !== undefined ? node.data.forceEndRoutine : true,
+    discardPrevious: node.data.discardPrevious !== undefined ? node.data.discardPrevious : true,
+    store: node.data.store || "last key",
+    storeCorrect: node.data.storeCorrect || false,
+    correctAns: node.data.correctAns || "",
+  }
+
+  const { register, watch, setValue } = useForm<KeyboardComponentParams>({
+    defaultValues,
   })
 
-  // Track the current node ID to detect when selection changes
   const previousNodeIdRef = useRef(node.id)
-  // Track if this is the initial mount to avoid calling setNodeProps on load
   const isInitialMountRef = useRef(true)
+  const values = watch()
 
-  // Watch individual fields instead of all values to avoid new object references
-  const allowed_keys = watch("allowed_keys")
-  const duration = watch("duration")
-  const store_correct = watch("store_correct")
-  const correct_answer = watch("correct_answer")
-
-  // Update store when fields change
   useEffect(() => {
-    // Skip the initial mount - don't call setNodeProps with default values
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false
       return
     }
 
-    // Only update store if this is the same node (user is editing)
-    // Skip updates when switching nodes
     if (previousNodeIdRef.current === node.id) {
-      setNodeProps(node.id, { allowed_keys, duration, store_correct, correct_answer })
+      setNodeProps(node.id, values)
     }
-  }, [node.id, setNodeProps, allowed_keys, duration, store_correct, correct_answer])
+  }, [node.id, setNodeProps, values])
 
-  // Update form when node selection changes to a different node
   useEffect(() => {
     if (previousNodeIdRef.current !== node.id) {
-      setValue("allowed_keys", node.data.allowed_keys || "space")
-      setValue("duration", node.data.duration || 0)
-      setValue("store_correct", node.data.store_correct || false)
-      setValue("correct_answer", node.data.correct_answer || "")
-      previousNodeIdRef.current = node.id
-      isInitialMountRef.current = true // Reset for the new node
-    }
-  }, [node.id, node.data.allowed_keys, node.data.duration, node.data.store_correct, node.data.correct_answer, setValue])
+      const newDefaults = {
+        name: node.data.name || "key_resp",
+        startType: node.data.startType || "time (s)",
+        startVal: node.data.startVal || 0.0,
+        stopType: node.data.stopType || "duration (s)",
+        stopVal: node.data.stopVal || "",
+        startEstim: node.data.startEstim || "",
+        durationEstim: node.data.durationEstim || "",
+        saveStartStop: node.data.saveStartStop !== undefined ? node.data.saveStartStop : true,
+        syncScreenRefresh: node.data.syncScreenRefresh !== undefined ? node.data.syncScreenRefresh : true,
+        disabled: node.data.disabled || false,
 
+        allowedKeys: node.data.allowedKeys || [],
+        registerOn: node.data.registerOn || "press",
+        forceEndRoutine: node.data.forceEndRoutine !== undefined ? node.data.forceEndRoutine : true,
+        discardPrevious: node.data.discardPrevious !== undefined ? node.data.discardPrevious : true,
+        store: node.data.store || "last key",
+        storeCorrect: node.data.storeCorrect || false,
+        correctAns: node.data.correctAns || "",
+      }
+
+      Object.entries(newDefaults).forEach(([key, value]) => {
+        setValue(key as any, value)
+      })
+
+      previousNodeIdRef.current = node.id
+      isInitialMountRef.current = true
+    }
+  }, [node.id, node.data, setValue])
 
   return (
     <VStack gap={4} align="stretch">
-      <Field label="Allowed Keys (comma separated)">
-        <Input {...register("allowed_keys")} placeholder="space, left, right" />
+      <Field label="Name">
+        <Input {...register("name")} />
       </Field>
 
-      <Field label="Duration (s) (0 = infinite)">
+      <Field label="Allowed Keys (comma separated)">
         <Input
-          type="number"
-          step={0.01}
-          min={0}
-          {...register("duration", { valueAsNumber: true })}
+          {...register("allowedKeys")}
+          placeholder="'y','n','left','right','space'"
+        // TODO: Convert string to array on change if needed, or handle in store
         />
       </Field>
 
-      <Checkbox {...register("store_correct")}>Store Correct</Checkbox>
+      <HStack>
+        <Field label="Start Type">
+          <NativeSelect.Root>
+            <NativeSelect.Field {...register("startType")}>
+              <option value="time (s)">time (s)</option>
+              <option value="frame N">frame N</option>
+              <option value="condition">condition</option>
+            </NativeSelect.Field>
+          </NativeSelect.Root>
+        </Field>
+        <Field label="Start Value">
+          <Input {...register("startVal")} />
+        </Field>
+      </HStack>
 
-      {store_correct && (
+      <HStack>
+        <Field label="Stop Type">
+          <NativeSelect.Root>
+            <NativeSelect.Field {...register("stopType")}>
+              <option value="duration (s)">duration (s)</option>
+              <option value="duration (frames)">duration (frames)</option>
+              <option value="time (s)">time (s)</option>
+              <option value="frame N">frame N</option>
+              <option value="condition">condition</option>
+            </NativeSelect.Field>
+          </NativeSelect.Root>
+        </Field>
+        <Field label="Stop Value">
+          <Input {...register("stopVal")} />
+        </Field>
+      </HStack>
+
+      <Field label="Store">
+        <NativeSelect.Root>
+          <NativeSelect.Field {...register("store")}>
+            <option value="last key">last key</option>
+            <option value="first key">first key</option>
+            <option value="all keys">all keys</option>
+            <option value="nothing">nothing</option>
+          </NativeSelect.Field>
+        </NativeSelect.Root>
+      </Field>
+
+      <Checkbox {...register("forceEndRoutine")}>Force End Routine</Checkbox>
+      <Checkbox {...register("storeCorrect")}>Store Correct</Checkbox>
+
+      {watch("storeCorrect") && (
         <Field label="Correct Answer">
-          <Input {...register("correct_answer")} />
+          <Input {...register("correctAns")} />
         </Field>
       )}
     </VStack>

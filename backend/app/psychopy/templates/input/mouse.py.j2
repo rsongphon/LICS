@@ -1,0 +1,28 @@
+# --- Mouse Component: {{ node.label }} ---
+{{ node.label }} = event.Mouse(
+    win=win,
+    newPos=None,
+    visible=True,
+)
+
+# Timing control for {{ node.label }}
+{{ node.label }}_start_time = {{ props.startTime }}
+{{ node.label }}_duration = {{ props.duration }}
+{{ node.label }}_started = False
+{{ node.label }}_finished = False
+
+# Mouse settings
+{% if props.clickableStimuli %}{{ node.label }}_clickable = [{{ props.clickableStimuli }}]
+{% else %}{{ node.label }}_clickable = []
+{% endif %}{{ node.label }}_save_state = {{ props.saveMouseState | python_val }}
+{{ node.label }}_force_end = {{ props.forceEndRoutine | python_val }}
+{{ node.label }}_new_clicks_only = {{ props.newClicksOnly | python_val }}
+{{ node.label }}_valid_buttons = [{{ props.validButtons }}]
+{{ node.label }}_store_mode = {{ props.store | python_val }}
+{{ node.label }}_time_relative_to = {{ props.timeRelativeTo | python_val }}
+{{ node.label }}_click_when_down = {{ props.clickWhenDown | python_val }}
+{{ node.label }}_save_position = {{ props.savePosition | python_val }}
+{{ node.label }}_save_clicks = {{ props.saveClicks | python_val }}
+{{ node.label }}_clicks = []
+{{ node.label }}_times = []
+{{ node.label }}_positions = []

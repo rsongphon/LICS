@@ -1,0 +1,75 @@
+# --- Loop Component: {{ node.label }} ---
+{% if props.conditions %}
+# Load conditions from file
+{{ node.label }}_conditions = data.importConditions({{ props.conditions | python_val }})
+{% if props.selected %}
+# Select specific conditions
+{{ node.label }}_selected = {{ props.selected | python_val }}
+if ':' in {{ node.label }}_selected:
+    # Range selection (e.g., "0:5")
+    start, end = map(int, {{ node.label }}_selected.split(':'))
+    {{ node.label }}_conditions = {{ node.label }}_conditions[start:end]
+else:
+    # Index selection (e.g., "1,3,5")
+    indices = [int(i) for i in {{ node.label }}_selected.split(',')]
+    {{ node.label }}_conditions = [{{ node.label }}_conditions[i] for i in indices]
+{% endif %}
+{% else %}
+{{ node.label }}_conditions = [None]
+{% endif %}
+
+# Create loop handler
+{% if props.loopType == 'staircase' %}
+# Staircase loop
+{{ node.label }}_endpoints = [float(x.strip()) for x in {{ props.endPoints | python_val }}.split(',')]
+{{ node.label }}_stepsizes = [float(x.strip()) for x in {{ props.stepSizes | python_val }}.split(',')]
+{{ node.label }} = data.StairHandler(
+    startVal={{ node.label }}_endpoints[0],
+    {% if props.stepType == 'linear' %}stepType='lin',
+    {% elif props.stepType == 'log' %}stepType='log',
+    {% elif props.stepType == 'db' %}stepType='db',
+    {% endif %}stepSizes={{ node.label }}_stepsizes,
+    nReversals=0,
+    nTrials={{ props.nReps }},
+    nUp=1,
+    nDown=1,
+    name={{ props.loopName | python_val }},
+)
+thisExp.addLoop({{ node.label }})
+{% else %}
+# Trial handler loop
+{{ node.label }} = data.TrialHandler(
+    nReps={{ props.nReps }},
+    method={{ props.loopType | python_val }},
+    extraInfo=expInfo,
+    originPath=-1,
+    {% if props.conditions %}trialList={{ node.label }}_conditions,
+    {% else %}trialList=[None],
+    {% endif %}{% if props.randomSeed >= 0 %}seed={{ props.randomSeed }},
+    {% else %}seed=None,
+    {% endif %}name={{ props.loopName | python_val }},
+)
+thisExp.addLoop({{ node.label }})
+{% endif %}
+
+# Loop timing control
+{{ node.label }}_start_time = {{ props.startTime }}
+{{ node.label }}_duration = {{ props.duration }}
+{{ node.label }}_started = False
+{{ node.label }}_finished = False
+
+# Begin loop
+for this{{ node.label | capitalize }} in {{ node.label }}:
+    currentLoop = {{ node.label }}
+    {% if props.conditions %}
+    # Update component parameters from condition
+    if this{{ node.label | capitalize }} is not None:
+        for paramName in this{{ node.label | capitalize }}:
+            exec('{} = this{{ node.label | capitalize }}[paramName]'.format(paramName))
+    {% endif %}
+
+    # Loop body - components will be inserted here by compiler
+    # (This is a placeholder for the actual trial components)
+
+    # Mark loop data
+    {{ node.label }}.addData('{{ node.label }}.started', globalClock.getTime())

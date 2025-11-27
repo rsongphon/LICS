@@ -1,0 +1,127 @@
+# --- Touch Target Component: {{ node.data.label }} ---
+class TouchTarget_{{ node.data.label }}:
+    """
+    Touch target with visual feedback, position randomization, and touch tolerance.
+    Used for primate behavioral tasks where subjects touch targets on screen.
+    """
+
+    def __init__(self, win):
+        self.win = win
+        self.initial_size_percent = {{ props.size_percent | default(90) | float }}
+        self.current_size_percent = self.initial_size_percent
+        self.color = {{ props.color | default('#FFFF00') | python_val }}
+        self.success_color = {{ props.success_color | default('#00FF00') | python_val }}
+        self.fail_color = {{ props.fail_color | default('#FF0000') | python_val }}
+        self.tolerance_threshold = {{ props.tolerance_threshold | default(10) | float }}
+        self.tolerance_padding = {{ props.tolerance_padding | default(20) | int }}
+        self.randomize_position = {{ props.randomize_position | default(True) | python_val }}
+
+        # Initialize position at center
+        self.pos = [0.0, 0.0]
+
+        # Calculate initial size in height units
+        self._update_size_internal(self.current_size_percent)
+
+        # Create the visual rectangle
+        self.rect = visual.Rect(
+            win=self.win,
+            width=self.size[0],
+            height=self.size[1],
+            pos=self.pos,
+            fillColor=self.color,
+            lineColor=None
+        )
+
+    def _update_size_internal(self, size_percent):
+        """Internal method to update size calculations"""
+        self.current_size_percent = size_percent
+        # Size as fraction of screen height
+        h = size_percent / 100.0
+        # Width with 3:2 aspect ratio for comfortable touch target
+        w = h * 1.5
+        self.size = [w, h]
+
+        # Calculate touch area with tolerance for small targets
+        if self.current_size_percent <= self.tolerance_threshold:
+            # Add padding in height units (convert from pixels roughly)
+            padding = self.tolerance_padding / 768.0
+            self.touch_size = [w + padding * 2, h + padding * 2]
+        else:
+            self.touch_size = self.size.copy()
+
+    def update_size(self, size_percent):
+        """Update target size (called during difficulty progression)"""
+        self._update_size_internal(size_percent)
+        self.rect.width = self.size[0]
+        self.rect.height = self.size[1]
+
+    def randomize(self):
+        """Move target to a random position within screen bounds"""
+        if not self.randomize_position:
+            return
+
+        # Calculate safe margins to keep target fully on screen
+        # Screen is -0.5 to 0.5 in height units (centered)
+        margin_x = self.size[0] / 2 + 0.05
+        margin_y = self.size[1] / 2 + 0.05
+
+        # Random position within safe bounds
+        # For height units: x roughly -0.66 to 0.66 (4:3 aspect), y -0.5 to 0.5
+        max_x = 0.66 - margin_x
+        max_y = 0.5 - margin_y
+
+        self.pos = [
+            random() * (2 * max_x) - max_x,
+            random() * (2 * max_y) - max_y
+        ]
+        self.rect.pos = self.pos
+
+    def shrink(self, reduction_percent, min_percent):
+        """
+        Reduce target size by given percentage.
+        Returns True if shrink was applied, False if at minimum.
+        """
+        new_size = self.current_size_percent * (1 - reduction_percent / 100.0)
+        if new_size >= min_percent:
+            self.update_size(new_size)
+            return True
+        return False
+
+    def draw(self, color_override=None):
+        """Draw the target with optional color override for feedback"""
+        if color_override:
+            self.rect.fillColor = color_override
+        else:
+            self.rect.fillColor = self.color
+        self.rect.draw()
+
+    def contains(self, mouse_pos):
+        """
+        Check if a touch/click position is inside the target.
+        Uses touch_size which includes tolerance padding for small targets.
+        """
+        x, y = mouse_pos
+        tx, ty = self.pos
+        half_w = self.touch_size[0] / 2
+        half_h = self.touch_size[1] / 2
+        return (tx - half_w <= x <= tx + half_w and ty - half_h <= y <= ty + half_h)
+
+    def get_data(self):
+        """Return current state for data recording"""
+        return {
+            'position_x': self.pos[0],
+            'position_y': self.pos[1],
+            'size_percent': self.current_size_percent,
+            'width': self.size[0],
+            'height': self.size[1]
+        }
+
+    def reset(self):
+        """Reset target to initial state"""
+        self.update_size(self.initial_size_percent)
+        self.pos = [0.0, 0.0]
+        self.rect.pos = self.pos
+
+
+# Instantiate the touch target
+{{ node.data.label }} = TouchTarget_{{ node.data.label }}(win)

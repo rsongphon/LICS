@@ -1,9 +1,11 @@
-import { useCallback } from "react"
+import { useCallback, useMemo } from "react"
 import ReactFlow, { Background, Controls, MiniMap, type Node } from "reactflow"
 import "reactflow/dist/style.css"
 import { Box } from "@chakra-ui/react"
 import { useDrop } from "react-dnd"
 import { useBuilderStore } from "../../stores/BuilderStore"
+import CustomNode from "./CustomNode"
+
 
 const BuilderCanvas = () => {
   const {
@@ -15,6 +17,41 @@ const BuilderCanvas = () => {
     addNode,
     setSelectedNode,
   } = useBuilderStore()
+
+  // Define node types - map all component types to CustomNode
+  const nodeTypes = useMemo(
+    () => ({
+      // Visual Primitives
+      rect: CustomNode,
+      circle: CustomNode,
+      polygon: CustomNode,
+      textstim: CustomNode,
+      imagestim: CustomNode,
+      // Legacy Stimuli
+      text: CustomNode,
+      image: CustomNode,
+      // Input Components
+      keyboard: CustomNode,
+      mouse: CustomNode,
+      // Audio Components
+      sound: CustomNode,
+      tone: CustomNode,
+      microphone: CustomNode,
+      // Control Flow
+      loop: CustomNode,
+      routine: CustomNode,
+      if: CustomNode,
+      code: CustomNode,
+      break: CustomNode,
+      // I/O
+      gpio: CustomNode,
+      // Deprecated Touch Tasks
+      start_screen: CustomNode,
+      touch_target: CustomNode,
+      touch_task_controller: CustomNode,
+    }),
+    []
+  )
 
   const [, drop] = useDrop(() => ({
     accept: "component",
@@ -70,6 +107,7 @@ const BuilderCanvas = () => {
         onConnect={onConnect}
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}
+        nodeTypes={nodeTypes}
         fitView
       >
         <Background />
