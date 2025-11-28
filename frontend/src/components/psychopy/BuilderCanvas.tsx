@@ -4,6 +4,7 @@ import "reactflow/dist/style.css"
 import { Box } from "@chakra-ui/react"
 import { useDrop } from "react-dnd"
 import { useBuilderStore } from "../../stores/BuilderStore"
+import { getDefaultProps } from "../../utils/defaultProps"
 import CustomNode from "./CustomNode"
 
 
@@ -76,11 +77,18 @@ const BuilderCanvas = () => {
         }
       }
 
+      // Get default properties for this component type
+      const defaultProps = getDefaultProps(item.type)
+
       const newNode: Node = {
         id: crypto.randomUUID(),
         type: item.type, // Use the dropped item type
         position,
-        data: { label: item.type, type: item.type },
+        data: {
+          label: item.type,
+          type: item.type,
+          ...defaultProps, // Include default properties
+        },
       }
       addNode(newNode)
     },

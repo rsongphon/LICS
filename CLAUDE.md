@@ -420,13 +420,15 @@ experiments/{exp_id}/deploy    # Deployment notifications
 6. Raspberry Pi agent executes PsychoPy script ⏳
 7. Trial data synced back via MQTT to `trial_results` table ⏳
 
-**Core PsychoPy Components (Planned):**
-- Stimuli: Text, Image, Sound, Movie
-- Responses: Keyboard, Mouse, Button Box
-- Flow: Loop, Condition, Code
-- Custom: GPIO Output, GPIO Input, Feeder
+**Core PsychoPy Components (Implemented):**
+- **Visual Primitives (5):** Rectangle, Circle, Polygon, TextStim, ImageStim ✅
+- **Input Components (2):** Keyboard, Mouse ✅
+- **Audio Components (3):** Sound, Tone, Microphone ✅
+- **Control Flow (5):** Loop, Routine, If, Code, Break ✅
 
-**Status:** No PsychoPy code exists yet. This is Phase 2-3 work.
+**Total:** 15 components implemented, 181 tests passing (100% pass rate)
+
+**Status:** Week 1-3 PsychoPy components complete. Ready for Week 4 (Advanced Visual Components).
 
 ### Edge Device Agent
 
@@ -462,11 +464,13 @@ The project follows a 5-phase implementation plan (detailed documentation in `do
 - **Completion Criteria:** Stack boots with `docker-compose up` ✅, superuser can login ✅, experiments/devices CRUD works ⏳
 - **Current Status:** Template foundation complete. Need to implement Experiments and Devices models/APIs.
 
-**Phase 2: PsychoPy Builder (Weeks 5-8)** ⏳ **NOT STARTED**
-- React Flow timeline for visual experiment design
-- Component palette with drag-and-drop
-- Properties panel for component configuration
-- Backend compiler (`app/psychopy/compiler.py`) with Jinja2 templates
+**Phase 2: PsychoPy Builder (Weeks 5-8)** 🚧 **IN PROGRESS (~40% complete)**
+- ✅ 15 PsychoPy components implemented (Visual, Input, Audio, Control Flow)
+- ✅ 181 component tests passing (100% pass rate)
+- ✅ Backend compiler with Jinja2 templates for code generation
+- ✅ Component Palette with drag-and-drop UI
+- ⏳ React Flow timeline for visual experiment design
+- ⏳ Properties panel for component configuration (FormBuilder ready)
 - Python code generation from builder state
 - Monaco editor for code preview
 - **Completion Criteria:** User can build simple experiment (text + keyboard), save, compile, and see Python code

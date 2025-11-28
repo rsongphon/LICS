@@ -1,0 +1,68 @@
+{# If Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: If condition initialization
+{{ comp_name }}_condition = {{ props.condition | default('false') }};
+{{ comp_name }}_log = {{ props.logCondition | default(false) | js_value('bool') }};
+{{ comp_name }}_evaluate_every_frame = {{ props.evaluateEveryFrame | default(false) | js_value('bool') }};
+{{ comp_name }}_start_time = {{ props.startTime | default(0.0) }};
+{{ comp_name }}_duration = {{ props.duration | default(-1) }};
+{{ comp_name }}_started = false;
+{{ comp_name }}_evaluated = false;
+
+// Components for true/false branches
+{% if props.trueComponents %}
+{{ comp_name }}_true_components = {{ props.trueComponents | js_literal }}.split(',');
+{% else %}
+{{ comp_name }}_true_components = [];
+{% endif %}
+{% if props.falseComponents %}
+{{ comp_name }}_false_components = {{ props.falseComponents | js_literal }}.split(',');
+{% else %}
+{{ comp_name }}_false_components = [];
+{% endif %}
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: evaluate condition
+if (t >= {{ comp_name }}_start_time) {
+    if (!{{ comp_name }}_started) {
+        {{ comp_name }}_started = true;
+    }
+
+    // Check if we should evaluate
+    let shouldEvaluate = false;
+    if ({{ comp_name }}_evaluate_every_frame) {
+        shouldEvaluate = true;
+    } else if (!{{ comp_name }}_evaluated) {
+        shouldEvaluate = true;
+    }
+
+    if (shouldEvaluate) {
+        {{ comp_name }}_condition = {{ props.condition | default('false') }};
+        {{ comp_name }}_evaluated = true;
+
+        if ({{ comp_name }}_log) {
+            psychoJS.experiment.addData('{{ comp_name }}.condition', {{ comp_name }}_condition);
+            psychoJS.experiment.addData('{{ comp_name }}.evaluatedAt', globalClock.getTime());
+        }
+
+        // Execute appropriate branch
+        if ({{ comp_name }}_condition) {
+            // True branch
+            for (const compId of {{ comp_name }}_true_components) {
+                // Component execution will be handled by compiler
+                // This is a placeholder
+            }
+        } else {
+            // False branch
+            for (const compId of {{ comp_name }}_false_components) {
+                // Component execution will be handled by compiler
+                // This is a placeholder
+            }
+        }
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: cleanup
+// No end code needed for if component

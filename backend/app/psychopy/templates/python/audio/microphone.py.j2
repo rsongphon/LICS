@@ -1,0 +1,24 @@
+# --- Microphone Component: {{ node.data.label }} ---
+{{ node.data.label }} = microphone.AdvAudioCapture(
+    name='{{ node.data.label }}',
+    saveDir='',
+    stereo={{ props.channels == 2 | python_val }},
+    chnls={{ props.channels }},
+)
+
+# Timing control for {{ node.data.label }}
+{{ node.data.label }}_start_time = {{ props.startTime }}
+{{ node.data.label }}_duration = {{ props.duration }}
+{{ node.data.label }}_started = False
+{{ node.data.label }}_finished = False
+
+# Microphone settings
+{{ node.data.label }}_save_recording = {{ props.saveRecording | python_val }}
+{{ node.data.label }}_output_file = {{ props.outputFile | python_val }}
+{{ node.data.label }}_transcribe = {{ props.transcribe | python_val }}
+{{ node.data.label }}_stop_with_routine = {{ props.stopWithRoutine | python_val }}
+{{ node.data.label }}_sample_rate = {{ props.sampleRate }}
+{{ node.data.label }}_max_size = {{ props.maxRecordingSize }}
+{% if props.deviceIndex >= 0 %}{{ node.data.label }}_device_index = {{ props.deviceIndex }}
+{% endif %}{% if props.transcriptionLanguage %}{{ node.data.label }}_transcription_language = {{ props.transcriptionLanguage | python_val }}
+{% endif %}{{ node.data.label }}_clip = None

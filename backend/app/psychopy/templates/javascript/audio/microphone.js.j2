@@ -1,0 +1,77 @@
+{# Microphone Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Microphone initialization
+{{ comp_name }} = new sound.Microphone({
+    name: '{{ comp_name }}',
+    sampleRateHz: {{ props.sampleRate | default(48000) }},
+    channels: {{ props.channels | default(2) }},
+    maxRecordingSize: {{ props.maxRecordingSize | default(24000) }},
+    {% if props.deviceIndex is defined and props.deviceIndex >= 0 %}
+    deviceIndex: {{ props.deviceIndex }},
+    {% endif %}
+});
+
+{{ comp_name }}_started = false;
+{{ comp_name }}_finished = false;
+{{ comp_name }}_recording = null;
+{{ comp_name }}_save_recording = {{ props.saveRecording | default(true) | js_value('bool') }};
+{% if props.outputFile %}
+{{ comp_name }}_output_file = {{ props.outputFile | js_literal }};
+{% else %}
+{{ comp_name }}_output_file = '{{ comp_name }}_recording.wav';
+{% endif %}
+{% if props.transcribe | default(false) %}
+{{ comp_name }}_transcribe = true;
+{% if props.transcriptionLanguage %}
+{{ comp_name }}_transcription_language = {{ props.transcriptionLanguage | js_literal }};
+{% else %}
+{{ comp_name }}_transcription_language = 'en-US';
+{% endif %}
+{{ comp_name }}_transcription = null;
+{% else %}
+{{ comp_name }}_transcribe = false;
+{% endif %}
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: record audio
+if (t >= {{ props.startTime | default(0.0) }} && {{ comp_name }}.status === PsychoJS.Status.NOT_STARTED) {
+    // Start recording
+    {{ comp_name }}.status = PsychoJS.Status.STARTED;
+    await {{ comp_name }}.start();
+    {{ comp_name }}_started = true;
+}
+
+if ({{ comp_name }}.status === PsychoJS.Status.STARTED) {
+    // Check if it's time to stop
+    if (t >= ({{ props.startTime | default(0.0) }} + {{ props.duration | default(5.0) }})) {
+        {{ comp_name }}.status = PsychoJS.Status.FINISHED;
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: stop recording and save
+if (typeof {{ comp_name }} !== 'undefined') {
+    if ({{ comp_name }}.status === PsychoJS.Status.STARTED || {{ comp_name }}.status === PsychoJS.Status.FINISHED) {
+        {{ comp_name }}_recording = await {{ comp_name }}.stop();
+        {{ comp_name }}_finished = true;
+
+        {% if props.saveRecording | default(true) %}
+        // Save recording to experiment data
+        if ({{ comp_name }}_save_recording && {{ comp_name }}_recording) {
+            psychoJS.experiment.addData('{{ comp_name }}.clip', {{ comp_name }}_recording);
+            psychoJS.experiment.addData('{{ comp_name }}.filename', {{ comp_name }}_output_file);
+        }
+        {% endif %}
+
+        {% if props.transcribe | default(false) %}
+        // Transcribe recording if requested
+        if ({{ comp_name }}_transcribe && {{ comp_name }}_recording) {
+            {{ comp_name }}_transcription = await {{ comp_name }}.getTranscription({
+                language: {{ comp_name }}_transcription_language,
+            });
+            psychoJS.experiment.addData('{{ comp_name }}.transcription', {{ comp_name }}_transcription);
+        }
+        {% endif %}
+    }
+}

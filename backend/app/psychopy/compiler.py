@@ -1,12 +1,58 @@
 import os
+import sys
+from enum import Enum
 from jinja2 import Environment, FileSystemLoader
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Union
 
-class PsychoPyCompiler:
-    def __init__(self):
-        template_dir = os.path.join(os.path.dirname(__file__), 'templates')
-        self.env = Environment(loader=FileSystemLoader(template_dir))
+# Add templates/shared to Python path for imports
+templates_dir = os.path.join(os.path.dirname(__file__), 'templates')
+shared_dir = os.path.join(templates_dir, 'shared')
+if shared_dir not in sys.path:
+    sys.path.insert(0, shared_dir)
 
+from language_filters import register_filters
+
+
+class CompilationTarget(str, Enum):
+    """Compilation target for experiment code generation."""
+    PYTHON = "python"
+    JAVASCRIPT = "javascript"
+
+
+class ExperimentCompiler:
+    """
+    Multi-target experiment compiler.
+
+    Compiles experiment definitions from React Flow builder state into
+    executable code for different targets (Python/PsychoPy or JavaScript/PsychoJS).
+    """
+
+    def __init__(self, target: CompilationTarget = CompilationTarget.PYTHON):
+        """
+        Initialize compiler for specified target.
+
+        Args:
+            target: Compilation target (PYTHON or JAVASCRIPT)
+        """
+        self.target = target
+        self.template_base_dir = os.path.join(os.path.dirname(__file__), 'templates')
+        self.template_dir = self._get_template_dir()
+        self.env = self._create_jinja_env()
+
+    def _get_template_dir(self) -> str:
+        """Get template directory path for current target."""
+        if self.target == CompilationTarget.PYTHON:
+            return os.path.join(self.template_base_dir, 'python')
+        elif self.target == CompilationTarget.JAVASCRIPT:
+            return os.path.join(self.template_base_dir, 'javascript')
+        else:
+            raise ValueError(f"Unknown compilation target: {self.target}")
+
+    def _create_jinja_env(self) -> Environment:
+        """Create and configure Jinja2 environment with appropriate filters."""
+        env = Environment(loader=FileSystemLoader(self.template_dir))
+
+        # Register Python literal filter (for Python target)
         def to_python_literal(value):
             if value is None:
                 return 'None'
@@ -14,7 +60,12 @@ class PsychoPyCompiler:
                 return 'True' if value else 'False'
             return repr(value)
 
-        self.env.filters['python_val'] = to_python_literal
+        env.filters['python_val'] = to_python_literal
+
+        # Register JavaScript/language conversion filters
+        register_filters(env)
+
+        return env
 
     def _get_connected_nodes(self, edges: List[Dict], node_id: str, direction: str = 'source') -> List[str]:
         """
@@ -59,12 +110,18 @@ class PsychoPyCompiler:
             }
         return graph
 
-    def compile(self, experiment_name: str, psyexp_data: Dict[str, Any]) -> str:
+    def compile(self, experiment_name: str, psyexp_data: Dict[str, Any]) -> Union[str, Dict[str, str]]:
         """
-        Compiles the experiment data into a Python script using Jinja2 templates.
-        """
-        main_template = self.env.get_template('experiment.py.j2')
+        Compile experiment data into executable code.
 
+        Args:
+            experiment_name: Name of the experiment
+            psyexp_data: Experiment definition from React Flow builder
+
+        Returns:
+            For PYTHON target: str (Python script)
+            For JAVASCRIPT target: dict with 'html' and 'js' keys
+        """
         # Extract nodes and edges
         nodes = psyexp_data.get('react_flow', {}).get('nodes', [])
         edges = psyexp_data.get('react_flow', {}).get('edges', [])
@@ -73,59 +130,103 @@ class PsychoPyCompiler:
         # Build component relationship graph
         component_graph = self._build_component_graph(nodes, edges)
 
-        # Process nodes to generate initialization code
+        # Render all components
         components_code = []
         for node in nodes:
-            node_type = node.get('type')
             node_id = node.get('id')
             props = component_props.get(node_id, {})
-            
-            # Merge node data with props (props take precedence)
-            # Also ensure label is safe variable name
-            if 'label' not in node.get('data', {}):
-                 node['data']['label'] = f"component_{node_id}"
-            
-            # Sanitize label to be valid python variable
-            label = "".join(x for x in node['data']['label'] if x.isalnum() or x == "_")
-            if not label or label[0].isdigit():
-                label = f"component_{label}"
-            node['data']['label'] = label
+            code = self._render_component(node, props)
+            if code:
+                components_code.append(code)
 
-            try:
-                if node_type == 'text':
-                    tmpl = self.env.get_template('components/text.py.j2')
-                    code = tmpl.render(node=node, props=props)
-                    components_code.append(code)
-                elif node_type == 'image':
-                    tmpl = self.env.get_template('components/image.py.j2')
-                    code = tmpl.render(node=node, props=props)
-                    components_code.append(code)
-                elif node_type == 'keyboard':
-                    tmpl = self.env.get_template('components/keyboard.py.j2')
-                    code = tmpl.render(node=node, props=props)
-                    components_code.append(code)
-                elif node_type == 'gpio':
-                    tmpl = self.env.get_template('components/gpio.py.j2')
-                    code = tmpl.render(node=node, props=props)
-                    components_code.append(code)
-                elif node_type == 'start_screen':
-                    tmpl = self.env.get_template('components/start_screen.py.j2')
-                    code = tmpl.render(node=node, props=props)
-                    components_code.append(code)
-                elif node_type == 'touch_target':
-                    tmpl = self.env.get_template('components/touch_target.py.j2')
-                    code = tmpl.render(node=node, props=props)
-                    components_code.append(code)
-                elif node_type == 'touch_task_controller':
-                    tmpl = self.env.get_template('components/touch_task_controller.py.j2')
-                    code = tmpl.render(node=node, props=props)
-                    components_code.append(code)
-            except Exception as e:
-                print(f"Error rendering component {node_id}: {e}")
-                continue
-
-        # Detect touch task components and their relationships
+        # Extract touch task info (for Python target)
         touch_task_info = self._extract_touch_task_info(nodes, edges, component_graph)
+
+        # Generate code based on target
+        if self.target == CompilationTarget.PYTHON:
+            return self._generate_python(experiment_name, components_code, touch_task_info)
+        elif self.target == CompilationTarget.JAVASCRIPT:
+            return self._generate_javascript(experiment_name, components_code, nodes, edges, component_props)
+        else:
+            raise ValueError(f"Unknown compilation target: {self.target}")
+
+    def _render_component(self, node: Dict, props: Dict) -> str:
+        """
+        Render a single component using its template.
+
+        Args:
+            node: Node data from React Flow
+            props: Component properties
+
+        Returns:
+            Rendered code string
+        """
+        node_type = node.get('type')
+        node_id = node.get('id')
+
+        # Ensure label exists and is safe
+        if 'label' not in node.get('data', {}):
+            node['data']['label'] = f"component_{node_id}"
+
+        # Sanitize label to be valid variable name
+        label = "".join(x for x in node['data']['label'] if x.isalnum() or x == "_")
+        if not label or label[0].isdigit():
+            label = f"component_{label}"
+        node['data']['label'] = label
+
+        try:
+            # Determine file extension based on target
+            ext = 'js.j2' if self.target == CompilationTarget.JAVASCRIPT else 'py.j2'
+
+            # Map component types to template paths (without extension)
+            template_map = {
+                # Legacy components
+                'text': 'components/text',
+                'image': 'components/image',
+                'gpio': 'components/gpio',
+                'start_screen': 'components/start_screen',
+                'touch_target': 'components/touch_target',
+                'touch_task_controller': 'components/touch_task_controller',
+                # Visual primitives
+                'rect': 'visual/rect',
+                'circle': 'visual/circle',
+                'polygon': 'visual/polygon',
+                'textstim': 'visual/textstim',
+                'imagestim': 'visual/imagestim',
+                # Input components
+                'keyboard': 'input/keyboard',
+                'mouse': 'input/mouse',
+                # Audio components
+                'sound': 'audio/sound',
+                'tone': 'audio/tone',
+                'microphone': 'audio/microphone',
+                # Control flow
+                'loop': 'control/loop',
+                'routine': 'control/routine',
+                'if': 'control/if',
+                'code': 'control/code',
+                'break': 'control/break',
+            }
+
+            template_base = template_map.get(node_type)
+            if not template_base:
+                print(f"Warning: No template found for component type '{node_type}' (node_id: {node_id})")
+                return ""
+
+            # Construct full template path with appropriate extension
+            template_path = f"{template_base}.{ext}"
+
+            tmpl = self.env.get_template(template_path)
+            code = tmpl.render(node=node, props=props)
+            return code
+
+        except Exception as e:
+            print(f"Error rendering component {node_id}: {e}")
+            return ""
+
+    def _generate_python(self, experiment_name: str, components_code: List[str], touch_task_info: Dict) -> str:
+        """Generate Python/PsychoPy code."""
+        main_template = self.env.get_template('experiment.py.j2')
 
         context = {
             'expName': experiment_name,
@@ -134,6 +235,212 @@ class PsychoPyCompiler:
         }
 
         return main_template.render(context)
+
+    def _generate_javascript(self, experiment_name: str, components_code: List[str],
+                             nodes: List[Dict], edges: List[Dict], component_props: Dict) -> Dict[str, str]:
+        """
+        Generate JavaScript/PsychoJS code.
+
+        Returns:
+            dict with 'html' and 'js' keys
+        """
+        from datetime import datetime
+
+        # Group components into routines
+        routines = self._group_components_into_routines(nodes, edges, component_props)
+
+        # Extract resources (images, sounds) from components
+        resources = self._extract_resources(nodes, component_props)
+
+        # Prepare template context
+        context = {
+            'expName': experiment_name,
+            'timestamp': datetime.now().isoformat(),
+            'components_code': components_code,
+            'routines': routines,
+            'resources': resources,
+        }
+
+        # Render HTML template
+        html_template = self.env.get_template('experiment.html.j2')
+        html_content = html_template.render(context)
+
+        # Render JavaScript template
+        js_template = self.env.get_template('experiment.js.j2')
+        js_content = js_template.render(context)
+
+        return {
+            'html': html_content,
+            'js': js_content
+        }
+
+    def _parse_js_component_code(self, code: str) -> Dict[str, str]:
+        """
+        Parse JavaScript component code into init/frame/end sections.
+
+        The template uses markers like // ===== INIT CODE ===== to delimit sections.
+        Returns dict with 'init_code', 'frame_code', 'end_code' keys.
+        """
+        sections = {
+            'init_code': '',
+            'frame_code': '',
+            'end_code': ''
+        }
+
+        if not code:
+            return sections
+
+        # Split by section markers (JavaScript comments)
+        lines = code.split('\n')
+        current_section = None
+        section_lines = {'init': [], 'frame': [], 'end': []}
+
+        for line in lines:
+            # Check for section markers
+            if '// ===== INIT CODE =====' in line:
+                current_section = 'init'
+                continue  # Skip the marker line itself
+            elif '// ===== FRAME CODE =====' in line:
+                current_section = 'frame'
+                continue
+            elif '// ===== END CODE =====' in line:
+                current_section = 'end'
+                continue
+
+            # Add line to current section
+            if current_section:
+                section_lines[current_section].append(line)
+
+        # Join lines for each section, preserving empty lines
+        sections['init_code'] = '\n'.join(section_lines['init']).strip()
+        sections['frame_code'] = '\n'.join(section_lines['frame']).strip()
+        sections['end_code'] = '\n'.join(section_lines['end']).strip()
+
+        return sections
+
+    def _group_components_into_routines(self, nodes: List[Dict], edges: List[Dict],
+                                        component_props: Dict) -> List[Dict]:
+        """
+        Group components into routines for PsychoJS Scheduler.
+
+        For Phase 2: Simple grouping - all components in one 'trial' routine.
+        For later phases: Respect 'routine' components and build proper hierarchy.
+
+        Returns:
+            List of routine dicts with structure:
+            [
+                {
+                    'name': 'trial',
+                    'components': [
+                        {
+                            'name': 'component_label',
+                            'type': 'textstim',
+                            'init_code': '// initialization',
+                            'frame_code': '// per-frame update',
+                            'end_code': '// cleanup'
+                        },
+                        ...
+                    ]
+                },
+                ...
+            ]
+        """
+        # For Phase 2: Simple implementation - one routine
+        if not nodes:
+            return []
+
+        # Check if there are explicit 'routine' components
+        routine_nodes = [n for n in nodes if n.get('type') == 'routine']
+
+        if routine_nodes:
+            # TODO: Implement proper routine grouping (Phase 3+)
+            # For now, just create one routine with all non-routine components
+            pass
+
+        # Default: Single 'trial' routine with all components
+        components = []
+        for node in nodes:
+            node_id = node.get('id')
+            node_type = node.get('type')
+
+            # Skip control flow components for now (they need special handling)
+            if node_type in ['routine', 'loop', 'if', 'code', 'break']:
+                continue
+
+            # Get component properties
+            props = component_props.get(node_id, {})
+
+            # Render the component template
+            rendered_code = self._render_component(node, props)
+
+            # Parse into sections (for JavaScript target)
+            if self.target == CompilationTarget.JAVASCRIPT:
+                sections = self._parse_js_component_code(rendered_code)
+            else:
+                # For Python, use placeholder (not used in Python generation)
+                sections = {
+                    'init_code': rendered_code,
+                    'frame_code': '',
+                    'end_code': ''
+                }
+
+            component_info = {
+                'name': node.get('data', {}).get('label', f"component_{node_id}"),
+                'type': node_type,
+                'init_code': sections['init_code'] or '// Component initialization',
+                'frame_code': sections['frame_code'] or '// Component frame update',
+                'end_code': sections['end_code'] or '// Component cleanup',
+            }
+            components.append(component_info)
+
+        if not components:
+            # No renderable components
+            return []
+
+        return [
+            {
+                'name': 'trial',
+                'components': components
+            }
+        ]
+
+    def _extract_resources(self, nodes: List[Dict], component_props: Dict) -> List[Dict]:
+        """
+        Extract resource files (images, sounds) from component properties.
+
+        Returns:
+            List of resource dicts: [{'name': 'image1.png', 'path': '/api/experiments/123/resources/image1.png'}, ...]
+        """
+        resources = []
+
+        for node in nodes:
+            node_id = node.get('id')
+            node_type = node.get('type')
+            props = component_props.get(node_id, {})
+
+            # Extract image resources
+            if node_type in ['imagestim', 'image']:
+                image_path = props.get('image') or props.get('image_path')
+                if image_path:
+                    import os
+                    filename = os.path.basename(image_path)
+                    resources.append({
+                        'name': filename,
+                        'path': image_path  # Will be converted to URL later
+                    })
+
+            # Extract sound resources
+            if node_type in ['sound', 'microphone']:
+                sound_path = props.get('sound') or props.get('sound_file')
+                if sound_path:
+                    import os
+                    filename = os.path.basename(sound_path)
+                    resources.append({
+                        'name': filename,
+                        'path': sound_path  # Will be converted to URL later
+                    })
+
+        return resources
 
     def _extract_touch_task_info(self, nodes: List[Dict], edges: List[Dict], component_graph: Dict) -> Dict:
         """
@@ -173,4 +480,9 @@ class PsychoPyCompiler:
 
         return info
 
-compiler = PsychoPyCompiler()
+
+# Create default compiler instance for backward compatibility
+compiler = ExperimentCompiler(target=CompilationTarget.PYTHON)
+
+# Backward compatibility: alias old name
+PsychoPyCompiler = ExperimentCompiler

@@ -1,0 +1,86 @@
+{# Loop Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Loop initialization
+{% if props.conditions %}
+// Load conditions from file
+{{ comp_name }}_conditions = data.importConditions(psychoJS.serverManager, {{ props.conditions | js_literal }});
+{% if props.selected %}
+// Select specific conditions
+{{ comp_name }}_selected = {{ props.selected | js_literal }};
+if ({{ comp_name }}_selected.includes(':')) {
+    // Range selection (e.g., "0:5")
+    const [start, end] = {{ comp_name }}_selected.split(':').map(x => parseInt(x));
+    {{ comp_name }}_conditions = {{ comp_name }}_conditions.slice(start, end);
+} else {
+    // Index selection (e.g., "1,3,5")
+    const indices = {{ comp_name }}_selected.split(',').map(x => parseInt(x));
+    {{ comp_name }}_conditions = indices.map(i => {{ comp_name }}_conditions[i]);
+}
+{% endif %}
+{% else %}
+{{ comp_name }}_conditions = [null];
+{% endif %}
+
+// Create loop handler
+{% if props.loopType == 'staircase' %}
+// Staircase loop
+{{ comp_name }}_endpoints = {{ props.endPoints | js_literal }}.split(',').map(x => parseFloat(x.trim()));
+{{ comp_name }}_stepsizes = {{ props.stepSizes | js_literal }}.split(',').map(x => parseFloat(x.trim()));
+{{ comp_name }} = new data.StairHandler({
+    psychoJS: psychoJS,
+    startVal: {{ comp_name }}_endpoints[0],
+    {% if props.stepType == 'linear' %}stepType: 'lin',
+    {% elif props.stepType == 'log' %}stepType: 'log',
+    {% elif props.stepType == 'db' %}stepType: 'db',
+    {% endif %}stepSizes: {{ comp_name }}_stepsizes,
+    nReversals: 0,
+    nTrials: {{ props.nReps | default(5) }},
+    nUp: {{ props.nUp | default(1) }},
+    nDown: {{ props.nDown | default(1) }},
+    name: {{ props.loopName | default(comp_name) | js_literal }},
+});
+psychoJS.experiment.addLoop({{ comp_name }});
+{% else %}
+// Trial handler loop
+{{ comp_name }} = new data.TrialHandler({
+    psychoJS: psychoJS,
+    nReps: {{ props.nReps | default(5) }},
+    method: data.TrialHandler.Method.{{ props.loopType | default('RANDOM') | upper }},
+    extraInfo: expInfo,
+    originPath: undefined,
+    {% if props.conditions %}trialList: {{ comp_name }}_conditions,
+    {% else %}trialList: [null],
+    {% endif %}{% if props.randomSeed is defined and props.randomSeed >= 0 %}seed: {{ props.randomSeed }},
+    {% else %}seed: undefined,
+    {% endif %}name: {{ props.loopName | default(comp_name) | js_literal }},
+});
+psychoJS.experiment.addLoop({{ comp_name }});
+{% endif %}
+
+// Loop timing control
+{{ comp_name }}_start_time = {{ props.startTime | default(0.0) }};
+{{ comp_name }}_duration = {{ props.duration | default(-1) }};
+{{ comp_name }}_started = false;
+{{ comp_name }}_finished = false;
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: Loop frame update
+// Note: Loop iteration is handled by Scheduler in PsychoJS
+// This section is for timing control only
+if (t >= {{ comp_name }}_start_time && !{{ comp_name }}_started) {
+    {{ comp_name }}_started = true;
+}
+
+if ({{ comp_name }}_started && {{ comp_name }}_duration >= 0) {
+    if (t >= ({{ comp_name }}_start_time + {{ comp_name }}_duration)) {
+        {{ comp_name }}.finished = true;
+        {{ comp_name }}_finished = true;
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: Loop end
+if (typeof {{ comp_name }} !== 'undefined') {
+    psychoJS.experiment.nextEntry({{ comp_name }}.getSnapshot());
+}

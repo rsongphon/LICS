@@ -1,0 +1,48 @@
+{# Tone Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Tone initialization
+{{ comp_name }} = new sound.Sound({
+    win: psychoJS.window,
+    value: {{ props.frequency | default(440) }},  // Frequency in Hz
+    secs: {{ props.duration | default(1.0) }},
+    volume: {{ props.volume | default(1.0) }},
+    loops: {{ props.loops | default(0) }},
+    stereo: {{ props.stereo | default(true) | js_value('bool') }},
+    hamming: {{ props.hamming | default(true) | js_value('bool') }},
+    sampleRate: {{ props.sampleRate | default(44100) }},
+});
+
+{{ comp_name }}.setVolume({{ props.volume | default(1.0) }});
+{% if props.waveform %}
+// Set waveform type: {{ props.waveform }}
+// Note: PsychoJS generates sine waves by default
+{% endif %}
+{{ comp_name }}_started = false;
+{{ comp_name }}_finished = false;
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: play tone
+if (t >= {{ props.startTime | default(0.0) }} && {{ comp_name }}.status === PsychoJS.Status.NOT_STARTED) {
+    // Start tone
+    {{ comp_name }}.status = PsychoJS.Status.STARTED;
+    {{ comp_name }}.play();
+    {{ comp_name }}_started = true;
+}
+
+if ({{ comp_name }}.status === PsychoJS.Status.STARTED) {
+    // Check if it's time to stop
+    if (t >= ({{ props.startTime | default(0.0) }} + {{ props.duration | default(1.0) }})) {
+        {{ comp_name }}.stop();
+        {{ comp_name }}.status = PsychoJS.Status.FINISHED;
+        {{ comp_name }}_finished = true;
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: stop tone
+if (typeof {{ comp_name }} !== 'undefined') {
+    if ({{ comp_name }}.status === PsychoJS.Status.STARTED) {
+        {{ comp_name }}.stop();
+    }
+}

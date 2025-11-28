@@ -1,0 +1,23 @@
+# --- Keyboard Component: {{ node.data.label }} ---
+{{ node.data.label }} = keyboard.Keyboard(
+    {% if props.deviceLabel %}device={{ props.deviceLabel | python_val }},{% endif %}
+)
+
+# Timing control for {{ node.data.label }}
+{{ node.data.label }}_start_time = {{ props.startTime }}
+{{ node.data.label }}_duration = {{ props.duration }}
+{{ node.data.label }}_started = False
+{{ node.data.label }}_finished = False
+{{ node.data.label }}_allKeys = []
+
+# Keyboard settings
+{{ node.data.label }}_allowed_keys = [{{ props.allowedKeys }}]
+{{ node.data.label }}_store_response = {{ props.storeResponse | python_val }}
+{{ node.data.label }}_force_end = {{ props.forceEndRoutine | python_val }}
+{% if props.correctAns %}{{ node.data.label }}_correct_ans = {{ props.correctAns }}
+{% endif %}{{ node.data.label }}_store_mode = {{ props.store | python_val }}
+{{ node.data.label }}_store_correct = {{ props.storeCorrect | python_val }}
+{{ node.data.label }}_sync_refresh = {{ props.syncScreenRefresh | python_val }}
+{{ node.data.label }}_wait_release = {{ props.waitRelease | python_val }}
+{% if props.discard %}{{ node.data.label }}_discard_keys = [{{ props.discard }}]
+{% endif %}

@@ -1,0 +1,107 @@
+{# Routine Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Routine initialization
+{% if props.skipIf %}
+// Check skip condition
+{{ comp_name }}_skip = {{ props.skipIf }};
+if (!{{ comp_name }}_skip) {
+{% endif %}
+    // Initialize routine
+    {{ comp_name }}_clock = new util.Clock();
+    {{ comp_name }}_started = false;
+    {{ comp_name }}_finished = false;
+
+    // Routine parameters
+    {{ comp_name }}_start_time = {{ props.startTime | default(0.0) }};
+    {{ comp_name }}_duration = {{ props.duration | default(-1) }};
+    {{ comp_name }}_max_duration = {{ props.maxDuration | default(-1) }};
+    {{ comp_name }}_force_ended = {{ props.forceEnded | default(true) | js_value('bool') }};
+    {{ comp_name }}_save_data = {{ props.saveData | default(true) | js_value('bool') }};
+
+    {% if props.backgroundImage %}
+    // Set background image
+    {{ comp_name }}_background = new visual.ImageStim({
+        win: psychoJS.window,
+        name: '{{ comp_name }}_background',
+        image: {{ props.backgroundImage | js_literal }},
+        pos: [0, 0],
+        size: undefined,  // Use image size
+    });
+    {{ comp_name }}_background.setAutoDraw(true);
+    {% endif %}
+
+    {% if props.backgroundColor and props.backgroundColor != '[0, 0, 0]' %}
+    // Set background color
+    psychoJS.window.color = {{ props.backgroundColor | js_color }};
+    {% endif %}
+
+    // Component list for this routine
+    {% if props.components %}
+    {{ comp_name }}_component_ids = {{ props.components | js_literal }}.split(',');
+    {{ comp_name }}_components = [];
+    // Components will be populated by compiler
+    {% endif %}
+
+    // Reset routine clock
+    {{ comp_name }}_clock.reset();
+{% if props.skipIf %}
+}
+{% endif %}
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: Routine frame update
+{% if props.skipIf %}
+if (!{{ comp_name }}_skip) {
+{% endif %}
+    // Get current time
+    const t = {{ comp_name }}_clock.getTime();
+
+    // Start routine if needed
+    if (!{{ comp_name }}_started && t >= {{ comp_name }}_start_time) {
+        {{ comp_name }}_started = true;
+        if ({{ comp_name }}_save_data) {
+            psychoJS.experiment.addData('{{ comp_name }}.started', globalClock.getTime());
+        }
+    }
+
+    // Check for timeout
+    if ({{ comp_name }}_max_duration > 0) {
+        if (t >= {{ comp_name }}_max_duration) {
+            continueRoutine = false;
+            {{ comp_name }}_finished = true;
+        }
+    }
+
+    // Check for force end
+    if ({{ comp_name }}_force_ended) {
+        if (psychoJS.experiment.experimentEnded || psychoJS.eventManager.getKeys({keyList:['escape']}).length > 0) {
+            psychoJS.quit('The [Escape] key was pressed. Goodbye!');
+        }
+    }
+{% if props.skipIf %}
+}
+{% endif %}
+
+// ===== END CODE =====
+// {{ comp_name }}: Routine end
+{% if props.skipIf %}
+if (!{{ comp_name }}_skip) {
+{% endif %}
+    // Routine ended
+    if ({{ comp_name }}_save_data) {
+        psychoJS.experiment.addData('{{ comp_name }}.stopped', globalClock.getTime());
+    }
+
+    {% if props.backgroundImage %}
+    // Remove background
+    {{ comp_name }}_background.setAutoDraw(false);
+    {% endif %}
+
+    {% if props.backgroundColor and props.backgroundColor != '[0, 0, 0]' %}
+    // Reset background color
+    psychoJS.window.color = new util.Color([0, 0, 0]);
+    {% endif %}
+{% if props.skipIf %}
+}
+{% endif %}

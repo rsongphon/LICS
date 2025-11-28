@@ -1,0 +1,94 @@
+{# Mouse Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Mouse initialization
+{{ comp_name }} = new core.Mouse({
+    win: psychoJS.window
+});
+
+{{ comp_name }}.mouseClock = new util.Clock();
+{{ comp_name }}_clicks = [];
+{{ comp_name }}_times = [];
+{{ comp_name }}_positions = [];
+{% if props.clickableStimuli %}
+{{ comp_name }}_clickable = {{ props.clickableStimuli | js_literal }};
+{% else %}
+{{ comp_name }}_clickable = [];
+{% endif %}
+{{ comp_name }}_forceEnd = {{ props.forceEndRoutine | default(true) | js_value('bool') }};
+{{ comp_name }}_saveState = {{ props.saveMouseState | default(true) | js_value('bool') }};
+{{ comp_name }}_newClicksOnly = {{ props.newClicksOnly | default(true) | js_value('bool') }};
+{% if props.validButtons %}
+{{ comp_name }}_validButtons = {{ props.validButtons | js_literal }};
+{% else %}
+{{ comp_name }}_validButtons = [0, 1, 2];  // left, middle, right
+{% endif %}
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: check for mouse clicks
+if (t >= {{ props.startTime | default(0.0) }} && {{ comp_name }}.status === PsychoJS.Status.NOT_STARTED) {
+    // Start mouse
+    {{ comp_name }}.status = PsychoJS.Status.STARTED;
+    {{ comp_name }}.mouseClock.reset();
+    if ({{ comp_name }}_newClicksOnly) {
+        {{ comp_name }}.clickReset();
+    }
+}
+
+if ({{ comp_name }}.status === PsychoJS.Status.STARTED) {
+    // Check if it's time to stop
+    if (t >= ({{ props.startTime | default(0.0) }} + {{ props.duration | default(1.0) }})) {
+        {{ comp_name }}.status = PsychoJS.Status.FINISHED;
+    }
+
+    // Get mouse buttons
+    let buttons = {{ comp_name }}.getPressed();
+
+    // Check for valid button presses
+    let gotValidClick = false;
+    for (let i = 0; i < buttons.length; i++) {
+        if (buttons[i] === 1 && {{ comp_name }}_validButtons.includes(i)) {
+            gotValidClick = true;
+
+            // Store click data
+            {{ comp_name }}_clicks.push(i);
+            {{ comp_name }}_times.push({{ comp_name }}.mouseClock.getTime());
+            {{ comp_name }}_positions.push({{ comp_name }}.getPos());
+
+            // Check if clicked on clickable stimuli
+            {% if props.clickableStimuli %}
+            if ({{ comp_name }}_clickable.length > 0) {
+                for (const obj of {{ comp_name }}_clickable) {
+                    if (obj.contains({{ comp_name }})) {
+                        gotValidClick = true;
+                        break;
+                    }
+                }
+            }
+            {% endif %}
+
+            // Force end routine if enabled
+            if ({{ comp_name }}_forceEnd && gotValidClick) {
+                continueRoutine = false;
+            }
+
+            break;
+        }
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: save response data
+if (typeof {{ comp_name }} !== 'undefined') {
+    if ({{ comp_name }}_saveState) {
+        // Save mouse data to experiment
+        {% if props.saveClicks | default(true) %}
+        psychoJS.experiment.addData('{{ comp_name }}.clicked_name', {{ comp_name }}_clicks);
+        {% endif %}
+        {% if props.savePosition | default(true) %}
+        psychoJS.experiment.addData('{{ comp_name }}.x', {{ comp_name }}_positions.map((p) => p[0]));
+        psychoJS.experiment.addData('{{ comp_name }}.y', {{ comp_name }}_positions.map((p) => p[1]));
+        {% endif %}
+        psychoJS.experiment.addData('{{ comp_name }}.time', {{ comp_name }}_times);
+    }
+}

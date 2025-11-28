@@ -1,0 +1,32 @@
+# --- Code Component: {{ node.data.label }} ---
+{% if not props.disabled %}
+{% if props.codeType == 'Begin Experiment' %}
+# Begin Experiment Code
+{{ props.code }}
+
+{% elif props.codeType == 'Begin Routine' %}
+# Begin Routine Code
+{{ props.code }}
+
+{% elif props.codeType == 'Each Frame' %}
+# Each Frame Code
+if frameN >= 0:  # Ensure we're in a frame
+    {{ props.code | indent(4) }}
+
+{% elif props.codeType == 'End Routine' %}
+# End Routine Code
+{{ props.code }}
+
+{% elif props.codeType == 'End Experiment' %}
+# End Experiment Code
+{{ props.code }}
+
+{% endif %}
+{% if props.codeScope == 'global' %}
+# Variables are in global scope
+globals().update(locals())
+{% endif %}
+{% else %}
+# Code block '{{ node.data.label }}' is disabled
+pass
+{% endif %}

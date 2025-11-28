@@ -1,0 +1,82 @@
+{# Keyboard Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Keyboard initialization
+{{ comp_name }} = new core.Keyboard({
+    psychoJS: psychoJS,
+    clock: new util.Clock(),
+    waitForStart: true
+});
+
+{{ comp_name }}_allKeys = [];
+{% if props.allowedKeys %}
+{{ comp_name }}_allowedKeys = {{ props.allowedKeys | js_literal }};
+{% else %}
+{{ comp_name }}_allowedKeys = [];
+{% endif %}
+{{ comp_name }}_storeResponse = {{ props.storeResponse | default(true) | js_value('bool') }};
+{{ comp_name }}_forceEnd = {{ props.forceEndRoutine | default(true) | js_value('bool') }};
+{{ comp_name }}_storeMode = {{ props.store | default('last') | js_literal }};
+{% if props.correctAns %}
+{{ comp_name }}_correctAns = {{ props.correctAns | js_literal }};
+{% endif %}
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: check for key presses
+if (t >= {{ props.startTime | default(0.0) }} && {{ comp_name }}.status === PsychoJS.Status.NOT_STARTED) {
+    // Start keyboard
+    {{ comp_name }}.status = PsychoJS.Status.STARTED;
+    {{ comp_name }}.clock.reset();
+    {{ comp_name }}.start();
+    {{ comp_name }}.clearEvents();
+}
+
+if ({{ comp_name }}.status === PsychoJS.Status.STARTED) {
+    // Check if it's time to stop
+    if (t >= ({{ props.startTime | default(0.0) }} + {{ props.duration | default(1.0) }})) {
+        {{ comp_name }}.status = PsychoJS.Status.FINISHED;
+    }
+
+    // Get keys pressed
+    let theseKeys = {{ comp_name }}.getKeys({
+        keyList: {{ comp_name }}_allowedKeys.length > 0 ? {{ comp_name }}_allowedKeys : undefined,
+        waitRelease: {{ props.waitRelease | default(false) | js_value('bool') }}
+    });
+
+    // Store keys based on store mode
+    if (theseKeys.length > 0) {
+        if ({{ comp_name }}_storeMode === 'first' && {{ comp_name }}_allKeys.length === 0) {
+            {{ comp_name }}_allKeys = theseKeys;
+        } else if ({{ comp_name }}_storeMode === 'last') {
+            {{ comp_name }}_allKeys = theseKeys;
+        } else if ({{ comp_name }}_storeMode === 'all') {
+            {{ comp_name }}_allKeys = {{ comp_name }}_allKeys.concat(theseKeys);
+        }
+
+        // Force end routine if enabled
+        if ({{ comp_name }}_forceEnd && theseKeys.length > 0) {
+            continueRoutine = false;
+        }
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: save response data
+if (typeof {{ comp_name }} !== 'undefined') {
+    {{ comp_name }}.stop();
+
+    if ({{ comp_name }}_storeResponse && {{ comp_name }}_allKeys.length > 0) {
+        // Save key responses to experiment data
+        psychoJS.experiment.addData('{{ comp_name }}.keys', {{ comp_name }}_allKeys.map((key) => key.name));
+        psychoJS.experiment.addData('{{ comp_name }}.rt', {{ comp_name }}_allKeys.map((key) => key.rt));
+        {% if props.storeCorrect | default(false) %}
+        {% if props.correctAns %}
+        // Check if response was correct
+        if (typeof {{ comp_name }}_correctAns !== 'undefined') {
+            let isCorrect = {{ comp_name }}_allKeys.some((key) => key.name === {{ comp_name }}_correctAns);
+            psychoJS.experiment.addData('{{ comp_name }}.corr', isCorrect ? 1 : 0);
+        }
+        {% endif %}
+        {% endif %}
+    }
+}

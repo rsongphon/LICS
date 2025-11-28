@@ -1,0 +1,94 @@
+{# Code Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+{% if not props.disabled %}
+{% if props.codeType == 'Begin Experiment' %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Begin Experiment Code
+{{ props.code }}
+{% if props.codeScope == 'global' %}
+// Variables are in global scope
+Object.assign(globalThis, this);
+{% endif %}
+
+// ===== FRAME CODE =====
+// No frame code for Begin Experiment
+
+// ===== END CODE =====
+// No end code for Begin Experiment
+
+{% elif props.codeType == 'Begin Routine' %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Begin Routine Code
+{{ props.code }}
+{% if props.codeScope == 'global' %}
+// Variables are in global scope
+Object.assign(globalThis, this);
+{% endif %}
+
+// ===== FRAME CODE =====
+// No frame code for Begin Routine
+
+// ===== END CODE =====
+// No end code for Begin Routine
+
+{% elif props.codeType == 'Each Frame' %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Initialize frame code variables
+{% if props.codeScope == 'local' %}
+let {{ comp_name }}_initialized = false;
+{% endif %}
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: Each Frame Code
+if (frameN >= 0) {  // Ensure we're in a frame
+    {{ props.code | indent(4) }}
+    {% if props.codeScope == 'global' %}
+    // Variables are in global scope
+    Object.assign(globalThis, this);
+    {% endif %}
+}
+
+// ===== END CODE =====
+// No end code for Each Frame
+
+{% elif props.codeType == 'End Routine' %}
+// ===== INIT CODE =====
+// No init code for End Routine
+
+// ===== FRAME CODE =====
+// No frame code for End Routine
+
+// ===== END CODE =====
+// {{ comp_name }}: End Routine Code
+{{ props.code }}
+{% if props.codeScope == 'global' %}
+// Variables are in global scope
+Object.assign(globalThis, this);
+{% endif %}
+
+{% elif props.codeType == 'End Experiment' %}
+// ===== INIT CODE =====
+// No init code for End Experiment
+
+// ===== FRAME CODE =====
+// No frame code for End Experiment
+
+// ===== END CODE =====
+// {{ comp_name }}: End Experiment Code
+{{ props.code }}
+{% if props.codeScope == 'global' %}
+// Variables are in global scope
+Object.assign(globalThis, this);
+{% endif %}
+
+{% endif %}
+{% else %}
+// ===== INIT CODE =====
+// Code block '{{ comp_name }}' is disabled
+
+// ===== FRAME CODE =====
+// Code block '{{ comp_name }}' is disabled
+
+// ===== END CODE =====
+// Code block '{{ comp_name }}' is disabled
+{% endif %}

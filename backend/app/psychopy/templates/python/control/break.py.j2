@@ -1,0 +1,41 @@
+# --- Break Component: {{ node.data.label }} ---
+{{ node.data.label }}_condition = {{ props.condition }}
+{{ node.data.label }}_log = {{ props.logBreak | python_val }}
+{{ node.data.label }}_evaluate_every_frame = {{ props.evaluateEveryFrame | python_val }}
+{{ node.data.label }}_start_time = {{ props.startTime }}
+{{ node.data.label }}_duration = {{ props.duration }}
+{{ node.data.label }}_checked = False
+{{ node.data.label }}_triggered = False
+
+# Check break condition
+if t >= {{ node.data.label }}_start_time:
+    if {{ node.data.label }}_duration < 0 or t <= ({{ node.data.label }}_start_time + {{ node.data.label }}_duration):
+        # Evaluate condition
+        should_check = False
+        if {{ node.data.label }}_evaluate_every_frame:
+            should_check = True
+        elif not {{ node.data.label }}_checked:
+            should_check = True
+
+        if should_check and not {{ node.data.label }}_triggered:
+            {{ node.data.label }}_condition = {{ props.condition }}
+            {{ node.data.label }}_checked = True
+
+            if {{ node.data.label }}_condition:
+                {{ node.data.label }}_triggered = True
+
+                if {{ node.data.label }}_log:
+                    thisExp.addData('{{ node.data.label }}.triggered', globalClock.getTime())
+
+                {% if props.breakType == 'loop' %}
+                # Break current loop
+                if hasattr(currentLoop, 'finished'):
+                    currentLoop.finished = True
+                continueRoutine = False
+                {% elif props.breakType == 'routine' %}
+                # Break current routine
+                continueRoutine = False
+                {% elif props.breakType == 'experiment' %}
+                # Break entire experiment
+                core.quit()
+                {% endif %}

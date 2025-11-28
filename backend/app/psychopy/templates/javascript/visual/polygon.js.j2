@@ -1,0 +1,40 @@
+{# Polygon Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Polygon initialization
+{{ comp_name }} = new visual.Polygon({
+    win: psychoJS.window,
+    name: '{{ comp_name }}',
+    units: {{ props.units | default('height') | js_literal }},
+    edges: {{ props.edges | default(5) }},
+    radius: {{ props.radius | default(0.25) }},
+    pos: {{ props.pos | default([0, 0]) | js_literal }},
+    ori: {{ props.ori | default(0) }},
+    lineWidth: {{ props.lineWidth | default(1.0) }},
+    lineColor: {{ props.lineColor | default('white') | js_color }},
+    fillColor: {{ props.fillColor | default(null) | js_color }},
+    opacity: {{ props.opacity | default(1.0) }},
+    depth: {{ props.depth | default(0) }},
+    {% if props.interpolate is defined %}interpolate: {{ props.interpolate | js_value('bool') }},{% endif %}
+});
+
+{{ comp_name }}.setAutoDraw(false);
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: update each frame
+if (t >= {{ props.startTime | default(0.0) }} && {{ comp_name }}.status === PsychoJS.Status.NOT_STARTED) {
+    {{ comp_name }}.setAutoDraw(true);
+    {{ comp_name }}.status = PsychoJS.Status.STARTED;
+}
+if ({{ comp_name }}.status === PsychoJS.Status.STARTED) {
+    if (t >= ({{ props.startTime | default(0.0) }} + {{ props.duration | default(1.0) }})) {
+        {{ comp_name }}.setAutoDraw(false);
+        {{ comp_name }}.status = PsychoJS.Status.FINISHED;
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: cleanup
+if (typeof {{ comp_name }} !== 'undefined') {
+    {{ comp_name }}.setAutoDraw(false);
+}

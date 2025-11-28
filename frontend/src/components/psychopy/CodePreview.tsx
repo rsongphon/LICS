@@ -5,11 +5,13 @@ import type React from "react"
 interface CodePreviewProps {
   code: string | null
   isLoading?: boolean
+  language?: string
 }
 
 const CodePreview: React.FC<CodePreviewProps> = ({
   code,
   isLoading = false,
+  language = "python",
 }) => {
   if (isLoading) {
     return (
@@ -33,7 +35,7 @@ const CodePreview: React.FC<CodePreviewProps> = ({
     <Box h="100%" w="100%" border="1px" borderColor="gray.200">
       <Editor
         height="100%"
-        defaultLanguage="python"
+        defaultLanguage={language}
         value={code}
         options={{
           readOnly: true,

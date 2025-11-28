@@ -1,0 +1,26 @@
+# --- Polygon Component: {{ node.data.label }} ---
+{{ node.data.label }} = visual.Polygon(
+    win=win,
+    name='{{ node.data.label }}',
+    edges={{ props.edges | default(5) }},
+    radius={{ props.radius | default(0.25) }},
+    pos={{ props.pos | default([0, 0]) | python_val }},
+    ori={{ props.ori | default(0) }},
+    fillColor={{ props.fillColor | default('white') | python_val }},
+    lineColor={{ props.lineColor | default('white') | python_val }},
+    lineWidth={{ props.lineWidth | default(1) }},
+    opacity={{ props.opacity | default(1.0) }},
+    {% if props.units %}units={{ props.units | python_val }},{% endif %}
+    {% if props.anchor %}anchor={{ props.anchor | python_val }},{% endif %}
+    {% if props.colorSpace %}colorSpace={{ props.colorSpace | python_val }},{% endif %}
+    interpolate={{ props.interpolate | default(True) | python_val }},
+    depth={{ props.depth | default(0) }},
+    {% if props.draggable %}draggable={{ props.draggable | python_val }},{% endif %}
+    closeShape={{ props.closeShape | default(True) | python_val }},
+)
+
+# Timing control for {{ node.data.label }}
+{{ node.data.label }}_start_time = {{ props.startTime | default(0.0) }}
+{{ node.data.label }}_duration = {{ props.duration | default(1.0) }}
+{{ node.data.label }}_started = False
+{{ node.data.label }}_finished = False

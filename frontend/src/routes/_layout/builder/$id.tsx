@@ -13,11 +13,12 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useRef } from "react"
 import { DndProvider } from "react-dnd"
 import { HTML5Backend } from "react-dnd-html5-backend"
-import { FaPlay, FaSave } from "react-icons/fa"
+import { FaCode, FaPlay, FaSave } from "react-icons/fa"
 
 import { ExperimentsService } from "../../../client"
 import BuilderCanvas from "../../../components/psychopy/BuilderCanvas"
 import CodePreview from "../../../components/psychopy/CodePreview"
+import JavaScriptPreview from "../../../components/psychopy/JavaScriptPreview"
 import ComponentPalette from "../../../components/psychopy/ComponentPalette"
 import PropertiesPanel from "../../../components/psychopy/PropertiesPanel"
 import DeployModal from "../../../components/psychopy/DeployModal"
@@ -86,7 +87,7 @@ function BuilderPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["experiment", id] })
       toaster.create({
-        title: "Experiment compiled.",
+        title: "Python code generated.",
         type: "success",
         duration: 3000,
       })
@@ -95,6 +96,40 @@ function BuilderPage() {
       toaster.create({
         title: "Compilation failed.",
         description: error.body?.detail || "Unknown error",
+        type: "error",
+        duration: 3000,
+      })
+    },
+  })
+
+  const compileJavaScriptMutation = useMutation({
+    mutationFn: async () => {
+      // Use direct fetch until OpenAPI client is regenerated with target parameter
+      const response = await fetch(`/api/v1/experiments/${id}/compile?target=javascript`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
+        },
+      })
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.detail || 'Compilation failed')
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["experiment", id] })
+      toaster.create({
+        title: "JavaScript code generated.",
+        type: "success",
+        duration: 3000,
+      })
+    },
+    onError: (error: any) => {
+      toaster.create({
+        title: "JavaScript compilation failed.",
+        description: error.message || "Unknown error",
         type: "error",
         duration: 3000,
       })
@@ -118,6 +153,20 @@ function BuilderPage() {
     try {
       await saveMutation.mutateAsync(psyexp_data)
       compileMutation.mutate()
+    } catch (_e) {
+      // Error handled in mutation
+    }
+  }
+
+  const handleCompileJavaScript = async () => {
+    // Save first then compile to JavaScript
+    const psyexp_data = {
+      react_flow: { nodes, edges },
+      component_props: componentProps,
+    }
+    try {
+      await saveMutation.mutateAsync(psyexp_data)
+      compileJavaScriptMutation.mutate()
     } catch (_e) {
       // Error handled in mutation
     }
@@ -166,7 +215,14 @@ function BuilderPage() {
               onClick={handleCompile}
               loading={compileMutation.isPending || saveMutation.isPending}
             >
-              <FaPlay style={{ marginRight: "8px" }} /> Compile
+              <FaPlay style={{ marginRight: "8px" }} /> Compile Python
+            </Button>
+            <Button
+              colorScheme="purple"
+              onClick={handleCompileJavaScript}
+              loading={compileJavaScriptMutation.isPending || saveMutation.isPending}
+            >
+              <FaCode style={{ marginRight: "8px" }} /> Compile JavaScript
             </Button>
             <DeployModal
               experimentId={id}
@@ -189,7 +245,8 @@ function BuilderPage() {
             borderColor="gray.200"
           >
             <Tabs.Trigger value="builder">Builder</Tabs.Trigger>
-            <Tabs.Trigger value="code">Code Preview</Tabs.Trigger>
+            <Tabs.Trigger value="code">Python Code</Tabs.Trigger>
+            <Tabs.Trigger value="javascript">JavaScript Preview</Tabs.Trigger>
           </Tabs.List>
 
           <Box flex="1" overflow="hidden">
@@ -206,6 +263,13 @@ function BuilderPage() {
               <CodePreview
                 code={experiment?.python_code || null}
                 isLoading={compileMutation.isPending}
+              />
+            </Tabs.Content>
+            <Tabs.Content value="javascript" p={0} h="full">
+              <JavaScriptPreview
+                experimentId={id}
+                htmlCode={experiment?.psychojs_code || null}
+                isLoading={compileJavaScriptMutation.isPending}
               />
             </Tabs.Content>
           </Box>

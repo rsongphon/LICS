@@ -1,0 +1,56 @@
+{# Break Component Template for PsychoJS #}
+{% set comp_name = node.data.label %}
+// ===== INIT CODE =====
+// {{ comp_name }}: Break initialization
+{{ comp_name }}_condition = {{ props.condition | default('false') }};
+{{ comp_name }}_log = {{ props.logBreak | default(false) | js_value('bool') }};
+{{ comp_name }}_evaluate_every_frame = {{ props.evaluateEveryFrame | default(false) | js_value('bool') }};
+{{ comp_name }}_start_time = {{ props.startTime | default(0.0) }};
+{{ comp_name }}_duration = {{ props.duration | default(-1) }};
+{{ comp_name }}_checked = false;
+{{ comp_name }}_triggered = false;
+
+// ===== FRAME CODE =====
+// {{ comp_name }}: check break condition
+if (t >= {{ comp_name }}_start_time) {
+    if ({{ comp_name }}_duration < 0 || t <= ({{ comp_name }}_start_time + {{ comp_name }}_duration)) {
+        // Evaluate condition
+        let shouldCheck = false;
+        if ({{ comp_name }}_evaluate_every_frame) {
+            shouldCheck = true;
+        } else if (!{{ comp_name }}_checked) {
+            shouldCheck = true;
+        }
+
+        if (shouldCheck && !{{ comp_name }}_triggered) {
+            {{ comp_name }}_condition = {{ props.condition | default('false') }};
+            {{ comp_name }}_checked = true;
+
+            if ({{ comp_name }}_condition) {
+                {{ comp_name }}_triggered = true;
+
+                if ({{ comp_name }}_log) {
+                    psychoJS.experiment.addData('{{ comp_name }}.triggered', globalClock.getTime());
+                }
+
+                {% if props.breakType == 'loop' %}
+                // Break current loop
+                if (typeof currentLoop !== 'undefined' && currentLoop !== null) {
+                    currentLoop.finished = true;
+                }
+                continueRoutine = false;
+                {% elif props.breakType == 'routine' %}
+                // Break current routine
+                continueRoutine = false;
+                {% elif props.breakType == 'experiment' %}
+                // Break entire experiment
+                psychoJS.quit();
+                {% endif %}
+            }
+        }
+    }
+}
+
+// ===== END CODE =====
+// {{ comp_name }}: cleanup
+// No end code needed for break component

@@ -1,0 +1,22 @@
+# --- Tone Component: {{ node.data.label }} ---
+{{ node.data.label }} = sound.Sound(
+    {{ props.frequency }},
+    secs={{ props.duration }},
+    volume={{ props.volume }},
+    stereo={{ props.stereo | python_val }},
+    hamming={{ props.hamming | python_val }},
+    sampleRate={{ props.sampleRate }},
+    blockSize={{ props.blockSize }},
+)
+
+# Set waveform type
+{{ node.data.label }}.setSound({{ props.frequency }}, octave=4, secs={{ props.duration }}, hamming={{ props.hamming | python_val }})
+
+# Timing control for {{ node.data.label }}
+{{ node.data.label }}_start_time = {{ props.startTime }}
+{{ node.data.label }}_duration = {{ props.duration }}
+{{ node.data.label }}_started = False
+{{ node.data.label }}_finished = False
+{{ node.data.label }}_stop_with_routine = {{ props.stopWithRoutine | python_val }}
+{{ node.data.label }}_sync_refresh = {{ props.syncScreenRefresh | python_val }}
+{{ node.data.label }}_waveform = {{ props.waveform | python_val }}

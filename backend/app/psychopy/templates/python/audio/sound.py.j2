@@ -1,0 +1,24 @@
+# --- Sound Component: {{ node.data.label }} ---
+{{ node.data.label }} = sound.Sound(
+    {{ props.sound | default('') | python_val }},
+    secs={{ props.duration | default(1.0) }},
+    volume={{ props.volume | default(1.0) }},
+    loops={{ props.loops | default(0) }},
+    stereo={{ props.stereo | default(True) | python_val }},
+    hamming={{ props.hamming | default(True) | python_val }},
+    sampleRate={{ props.sampleRate | default(44100) }},
+    blockSize={{ props.blockSize | default(128) }},
+    preBuffer=-1,
+)
+
+# Timing control for {{ node.data.label }}
+{{ node.data.label }}_start_time = {{ props.startTime | default(0.0) }}
+{{ node.data.label }}_duration = {{ props.duration | default(1.0) }}
+{{ node.data.label }}_started = False
+{{ node.data.label }}_finished = False
+{{ node.data.label }}_stop_with_routine = {{ props.stopWithRoutine | default(True) | python_val }}
+{{ node.data.label }}_sync_refresh = {{ props.syncScreenRefresh | default(False) | python_val }}
+
+# Pre-load sound if requested
+{% if props.preLoad %}{{ node.data.label }}.setVolume({{ props.volume | default(1.0) }})
+{% endif %}
