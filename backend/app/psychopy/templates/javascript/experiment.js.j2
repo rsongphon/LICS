@@ -8,8 +8,24 @@
  * For more information visit: https://github.com/yourusername/LICS
  */
 
+// Initialize PsychoJS components
+// Initialize PsychoJS components
+const { core, data, sound, util, visual, hardware } = await import('https://pavlovia.org/lib/psychojs-2023.2.3.js');
+const { PsychoJS } = core;
+const { Window } = core;
+const { Scheduler } = util;
+const { TrialHandler, MultiStairHandler } = data;
+// some handy aliases as in the psychopy scripts;
+const { abs, sin, cos, PI: pi, sqrt } = Math;
+const { round } = util;
+
 // Initialize components
-let psychoJS;
+const psychoJS = new PsychoJS({
+    debug: true
+});
+
+// Start code blocks for 'Before Experiment'
+// ...
 let expName = '{{ expName }}';
 let expInfo = { 'participant': '', 'session': '001' };
 
@@ -19,67 +35,72 @@ let continueRoutine;
 let routineTimer;
 let globalClock;
 let routineClock;
+let t;
+let frameN;
 
 // Component variables (will be populated by component initialization)
-{% for component_code in components_code %}
-// Component: {{ loop.index }}
-let component_{{ loop.index }};
+{% for routine in routines %}
+    {% for component in routine.components %}
+// Component: {{ component.name }}
+let {{ component.name }};
+    {% endfor %}
+let {{ routine.name }}Components;
 {% endfor %}
 
+// Open window
+psychoJS.openWindow({
+    fullscr: false,  // Set to true for fullscreen
+    color: new util.Color('gray'),
+    units: 'height',
+    waitBlanking: true
+});
+
+// Schedule the experiment
+// Schedule the experiment
+psychoJS.schedule(psychoJS.gui.DlgFromDict({
+    dictionary: expInfo,
+    title: expName
+}));
+
 /**
- * Initialize PsychoJS and experiment
+ * Experiment info dialog callback
  */
-async function initPsychoJS() {
-    // Create PsychoJS instance
-    psychoJS = new PsychoJS({
-        debug: true
-    });
+console.log('Defining flowScheduler');
+const flowScheduler = new Scheduler(psychoJS);
+const dialogCancelScheduler = new Scheduler(psychoJS);
+psychoJS.scheduleCondition(function() { return (psychoJS.gui.dialogComponent.button === 'OK'); }, flowScheduler, dialogCancelScheduler);
 
-    // Open window
-    psychoJS.openWindow({
-        fullscr: false,  // Set to true for fullscreen
-        color: new util.Color('gray'),
-        units: 'height',
-        waitBlanking: true
-    });
+// flowScheduler gets run if the participants presses OK
+flowScheduler.add(updateInfo); // add timeStamp
+flowScheduler.add(experimentInit);
+{% for routine in routines %}
+flowScheduler.add({{ routine.name }}RoutineBegin());
+flowScheduler.add({{ routine.name }}RoutineEachFrame());
+flowScheduler.add({{ routine.name }}RoutineEnd());
+{% endfor %}
+{% if not routines %}
+flowScheduler.add(placeholderRoutineBegin());
+flowScheduler.add(placeholderRoutineEachFrame());
+flowScheduler.add(placeholderRoutineEnd());
+{% endif %}
+flowScheduler.add(quitPsychoJS, '', true);
 
-    // Schedule the experiment
-    psychoJS.schedule(psychoJS.gui.DlgFromDict({
-        dictionary: expInfo,
-        title: expName
-    }));
+// quit if user presses Cancel in dialog box:
+dialogCancelScheduler.add(quitPsychoJS, '', false);
 
+async function experimentInit() {
     // Initialize clocks
     globalClock = new util.Clock();
     routineClock = new util.Clock();
     routineTimer = new util.CountdownTimer();
 
-    return Scheduler.Event.NEXT;
-}
-
-/**
- * Experiment info dialog callback
- */
-const flowScheduler = new Scheduler(psychoJS);
-function experimentInit() {
-    // Add the main experiment flow to the scheduler
-    flowScheduler.add(updateInfo);
-
-    {% if routines %}
-    // Add routines to scheduler
+    // Initialize components for each routine
     {% for routine in routines %}
-    flowScheduler.add({{ routine.name }}RoutineBegin);
-    flowScheduler.add({{ routine.name }}RoutineEachFrame);
-    flowScheduler.add({{ routine.name }}RoutineEnd);
+    // Initialize components for Routine "{{ routine.name }}"
+    {% for component in routine.components %}
+    {{ component.init_code | safe }}
     {% endfor %}
-    {% else %}
-    // No routines defined - add placeholder
-    flowScheduler.add(placeholderRoutineBegin);
-    flowScheduler.add(placeholderRoutineEachFrame);
-    flowScheduler.add(placeholderRoutineEnd);
-    {% endif %}
-
-    flowScheduler.add(quitPsychoJS, '', true);
+    {% endfor %}
 
     return Scheduler.Event.NEXT;
 }
@@ -92,6 +113,9 @@ function updateInfo() {
     expInfo['expName'] = expName;
     expInfo['psychopyVersion'] = '2023.2.3';
     expInfo['frameRate'] = psychoJS.window.getActualFrameRate();
+    
+    // Calculate frame duration
+    frameDur = 1.0 / Math.round(expInfo['frameRate']);
 
     // Add experiment data to PsychoJS
     psychoJS.experiment.addData('participant', expInfo['participant']);
@@ -116,17 +140,19 @@ function updateInfo() {
 // {{ routine.name }}: Begin
 function {{ routine.name }}RoutineBegin(snapshot) {
     return async function () {
+        TrialHandler.fromSnapshot(snapshot); // ensure that .thisN vals are up to date
+        
         // Prepare to start Routine {{ routine.name }}
-        let t = 0;
-        let frameN = -1;
+        t = 0;
+        frameN = -1;
         continueRoutine = true;
         routineClock.reset();
         routineTimer.reset();
 
         // Update component parameters for each repeat
         {% for component in routine.components %}
-        // Component {{ loop.index }}: {{ component.type }}
-        {{ component.init_code | safe }}
+        // Component {{ loop.index }}: {{ component.name }}
+        // {{ component.name }} updates
         {% endfor %}
 
         // Keep track of which components have finished
@@ -139,6 +165,9 @@ function {{ routine.name }}RoutineBegin(snapshot) {
         for (const thisComponent of {{ routine.name }}Components) {
             if ('status' in thisComponent) {
                 thisComponent.status = PsychoJS.Status.NOT_STARTED;
+            } else {
+                // Force status initialization if missing
+                thisComponent.status = PsychoJS.Status.NOT_STARTED;
             }
         }
 
@@ -150,8 +179,8 @@ function {{ routine.name }}RoutineBegin(snapshot) {
 function {{ routine.name }}RoutineEachFrame() {
     return async function () {
         // Get current time
-        let t = routineClock.getTime();
-        let frameN = frameN + 1;
+        t = routineClock.getTime();
+        frameN = frameN + 1;
 
         {% for component in routine.components %}
         // Component: {{ component.name }}
@@ -168,8 +197,20 @@ function {{ routine.name }}RoutineEachFrame() {
             return Scheduler.Event.NEXT;
         }
 
-        // Refresh the screen
-        return Scheduler.Event.FLIP_REPEAT;
+        continueRoutine = false;  // reverts to True if at least one component still running
+        for (const thisComponent of {{ routine.name }}Components) {
+            if ('status' in thisComponent && thisComponent.status !== PsychoJS.Status.FINISHED) {
+                continueRoutine = true;
+                break;
+            }
+        }
+        
+        // Refresh the screen if continuing
+        if (continueRoutine) {
+            return Scheduler.Event.FLIP_REPEAT;
+        } else {
+            return Scheduler.Event.NEXT;
+        }
     };
 }
 
@@ -197,6 +238,26 @@ function {{ routine.name }}RoutineEnd(snapshot) {
 function placeholderRoutineBegin(snapshot) {
     return async function () {
         console.log('Placeholder routine: Begin');
+        
+        // Create a placeholder text stimulus
+        const placeholderText = new visual.TextStim({
+            win: psychoJS.window,
+            name: 'placeholderText',
+            text: 'Placeholder Routine\n(No components defined)',
+            font: 'Arial',
+            units: 'height',
+            pos: [0, 0],
+            height: 0.05,
+            wrapWidth: undefined,
+            ori: 0,
+            color: new util.Color('white'),
+            opacity: 1,
+            depth: 0.0 
+        });
+        
+        // Make it available to the frame function
+        snapshot.placeholderText = placeholderText;
+        
         routineClock.reset();
         continueRoutine = true;
         return Scheduler.Event.NEXT;
@@ -210,6 +271,9 @@ function placeholderRoutineEachFrame() {
         // Display placeholder message
         if (t > 0 && t < 3.0) {
             // Show message for 3 seconds
+            if (snapshot.placeholderText) {
+                snapshot.placeholderText.draw();
+            }
         } else if (t >= 3.0) {
             continueRoutine = false;
         }
@@ -262,9 +326,4 @@ psychoJS.start({
     ]
 });
 
-// Schedule the experiment initialization
-psychoJS.scheduleCondition(initPsychoJS, flowScheduler);
-psychoJS.scheduleCondition(experimentInit, flowScheduler);
 
-// Start the scheduler
-flowScheduler.start();

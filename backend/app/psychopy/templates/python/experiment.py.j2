@@ -40,81 +40,114 @@ win = visual.Window(
     units='height')
 win.mouseVisible = False
 
-# --- Setup the Experiment ---
-# Initialize components for Routine "trial"
-trialClock = core.Clock()
-
-{% for code in components_code %}
-{{ code }}
-{% endfor %}
-
 # Create some handy timers
 globalClock = core.Clock()  # to track the time since experiment started
 routineTimer = core.Clock()  # to track time remaining of each (possibly non-slip) routine
 defaultKeyboard = event.Keyboard(backend='ptb')  # initialize a default keyboard
 
+# --- Initialize Components for Each Routine ---
+{% for routine in routines %}
+# --- Initialize components for Routine "{{ routine.name }}" ---
+{% for component in routine.components %}
+{{ component.init_code }}
+{% endfor %}
+{% endfor %}
+
 # --- Main Experiment Logic ---
-{% if touch_task_info and touch_task_info.has_touch_task %}
-# =============================================================================
-# TOUCH TASK MODE
-# This experiment contains touch task components that require special handling
-# =============================================================================
 
-# Show start screen(s) if present
-{% for start_screen in touch_task_info.start_screens %}
-print("Showing start screen: {{ start_screen }}")
-if not show_start_screen_{{ start_screen }}():
-    print("Start screen cancelled - exiting")
-    win.close()
-    core.quit()
+# Create a handler for the experiment (thisExp)
+thisExp = data.ExperimentHandler(name=expName, version='',
+    extraInfo=expInfo, runtimeInfo=None,
+    originPath=_thisDir,
+    savePickle=True, saveWideText=True,
+    dataFileName=os.path.join(_thisDir, f'data/{expName}_{expInfo["participant"]}_{expInfo["session"]}'))
+# save a log file for detail verbose info
+logFile = logging.LogFile(thisExp.dataFileName+'.log', level=logging.EXP)
+logging.console.setLevel(logging.WARNING)  # this outputs to the screen, not a file
+
+endExpNow = False  # flag for 'escape' or other condition => quit the exp
+frameTolerance = 0.001  # how close to onset before 'same' frame
+
+# Start the experiment
+{% for routine in routines %}
+# --- Prepare to start Routine "{{ routine.name }}" ---
+continueRoutine = True
+# update component parameters for each repeat
+{% for component in routine.components %}
+{{ component.name }}.tStart = None
+{{ component.name }}.tStop = None
+{{ component.name }}.tStartRefresh = None
+{{ component.name }}.tStopRefresh = None
+if hasattr({{ component.name }}, 'status'):
+    {{ component.name }}.status = NOT_STARTED
 {% endfor %}
+# keep track of which components have finished
+{{ routine.name }}Components = [{{ routine.components | map(attribute='name') | join(', ') }}]
+for thisComponent in {{ routine.name }}Components:
+    thisComponent.tStart = None
+    thisComponent.tStop = None
+    thisComponent.tStartRefresh = None
+    thisComponent.tStopRefresh = None
+    if hasattr(thisComponent, 'status'):
+        thisComponent.status = NOT_STARTED
 
-# Initialize and run touch task controller(s)
-{% for controller in touch_task_info.controllers %}
-{% if controller in touch_task_info.controller_target_map %}
-# Link controller '{{ controller }}' to target '{{ touch_task_info.controller_target_map[controller] }}'
-{{ controller }}_instance = TouchTaskController_{{ controller }}(win, {{ touch_task_info.controller_target_map[controller] }})
-{{ controller }}_data = {{ controller }}_instance.run()
+# reset timers
+t = 0
+_timeToFirstFrame = win.getFutureFlipTime(clock="now")
+{{ routine.name }}Clock = core.Clock()
+{{ routine.name }}Clock.reset(-_timeToFirstFrame)  # t0 is time of first possible flip
+frameN = -1
 
-# Save trial data to file
-import json
-data_filename = f"{expName}_{{ controller }}_{time.strftime('%Y%m%d_%H%M%S')}.json"
-try:
-    with open(data_filename, 'w') as f:
-        json.dump({
-            'experiment': expName,
-            'controller': '{{ controller }}',
-            'target': '{{ touch_task_info.controller_target_map[controller] }}',
-            'timestamp': time.strftime('%Y-%m-%d %H:%M:%S'),
-            'trials': {{ controller }}_data
-        }, f, indent=2)
-    print(f"Trial data saved to: {data_filename}")
-except Exception as e:
-    print(f"Error saving trial data: {e}")
-
-{% else %}
-# WARNING: Controller '{{ controller }}' has no connected touch_target!
-# Please connect a touch_target to the controller via an edge in the builder.
-print("WARNING: Controller {{ controller }} has no connected touch_target - skipping")
-{% endif %}
-{% endfor %}
-
-{% else %}
-# =============================================================================
-# STANDARD MODE
-# Simple event loop for experiments without touch task components
-# =============================================================================
-running = True
-while running:
-    # Check for quit (typically the Esc key)
+# --- Run Routine "{{ routine.name }}" ---
+while continueRoutine:
+    # get current time
+    t = {{ routine.name }}Clock.getTime()
+    tThisFlip = win.getFutureFlipTime(clock={{ routine.name }}Clock)
+    tThisFlipGlobal = win.getFutureFlipTime(clock=None)
+    frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
+    # update/draw components on each frame
+    {% for component in routine.components %}
+    {{ component.frame_code | indent(4) }}
+    {% endfor %}
+    
+    # check for quit (typically the Esc key)
     if defaultKeyboard.getKeys(keyList=["escape"]):
         core.quit()
+    
+    # check if all components have finished
+    if not continueRoutine:  # a component has requested a forced-end of Routine
+        break
+    continueRoutine = False  # will revert to True if at least one component still running
+    for thisComponent in {{ routine.name }}Components:
+        if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
+            continueRoutine = True
+            break  # at least one component has not yet finished
+    
+    # refresh the screen
+    if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
+        win.flip()
 
-    # Flip the window
-    win.flip()
-{% endif %}
+# --- Ending Routine "{{ routine.name }}" ---
+{% for component in routine.components %}
+{{ component.end_code }}
+{% endfor %}
+for thisComponent in {{ routine.name }}Components:
+    if hasattr(thisComponent, "setAutoDraw"):
+        thisComponent.setAutoDraw(False)
 
-# End of experiment
-print("Experiment complete")
+thisExp.nextEntry()
+{% endfor %}
+
+# Flip one final time so any remaining win.callOnFlip() 
+# and win.timeOnFlip() tasks get executed before quitting
+win.flip()
+
+# these shouldn't be strictly necessary (should auto-save)
+thisExp.saveAsWideText(thisExp.dataFileName+'.csv', delim='auto')
+thisExp.saveAsPickle(thisExp.dataFileName+'.psydat')
+logging.flush()
+# make sure everything is closed down
+if win.monitorFramePeriod is not None:
+    win.monitorFramePeriod.stop()
 win.close()
 core.quit()

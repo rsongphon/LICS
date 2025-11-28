@@ -1,23 +1,51 @@
+# ===== INIT CODE =====
 # --- Keyboard Component: {{ node.data.label }} ---
 {{ node.data.label }} = keyboard.Keyboard(
     {% if props.deviceLabel %}device={{ props.deviceLabel | python_val }},{% endif %}
 )
 
-# Timing control for {{ node.data.label }}
-{{ node.data.label }}_start_time = {{ props.startTime }}
-{{ node.data.label }}_duration = {{ props.duration }}
-{{ node.data.label }}_started = False
-{{ node.data.label }}_finished = False
-{{ node.data.label }}_allKeys = []
-
-# Keyboard settings
-{{ node.data.label }}_allowed_keys = [{{ props.allowedKeys }}]
-{{ node.data.label }}_store_response = {{ props.storeResponse | python_val }}
-{{ node.data.label }}_force_end = {{ props.forceEndRoutine | python_val }}
-{% if props.correctAns %}{{ node.data.label }}_correct_ans = {{ props.correctAns }}
-{% endif %}{{ node.data.label }}_store_mode = {{ props.store | python_val }}
-{{ node.data.label }}_store_correct = {{ props.storeCorrect | python_val }}
-{{ node.data.label }}_sync_refresh = {{ props.syncScreenRefresh | python_val }}
-{{ node.data.label }}_wait_release = {{ props.waitRelease | python_val }}
-{% if props.discard %}{{ node.data.label }}_discard_keys = [{{ props.discard }}]
+# ===== FRAME CODE =====
+# *{{ node.data.label }}* updates
+waitOnFlip = False
+if {{ node.data.label }}.status == NOT_STARTED and tThisFlip >= {{ props.startTime | default(0.0) }}-frameTolerance:
+    # keep track of start time/frame for later
+    {{ node.data.label }}.frameNStart = frameN  # exact frame index
+    {{ node.data.label }}.tStart = t  # local t and not account for scr refresh
+    {{ node.data.label }}.tStartRefresh = tThisFlipGlobal  # on global time
+    win.timeOnFlip({{ node.data.label }}, 'tStartRefresh')  # time at next scr refresh
+    # add timestamp to datafile
+    thisExp.timestampOnFlip(win, '{{ node.data.label }}.started')
+    {{ node.data.label }}.status = STARTED
+    # keyboard checking is just starting
+    waitOnFlip = True
+    win.callOnFlip({{ node.data.label }}.clock.reset)  # t=0 on next screen flip
+    win.callOnFlip({{ node.data.label }}.clearEvents, eventType='keyboard')  # clear events on next screen flip
+{% if props.duration and props.duration != 'None' and props.duration != '' %}
+if {{ node.data.label }}.status == STARTED:
+    # is it time to stop? (based on global clock, using actual start)
+    if tThisFlipGlobal > {{ node.data.label }}.tStartRefresh + {{ props.duration }}-frameTolerance:
+        # keep track of stop time/frame for later
+        {{ node.data.label }}.tStop = t  # not accounting for scr refresh
+        {{ node.data.label }}.tStopRefresh = tThisFlipGlobal  # on global time
+        {{ node.data.label }}.frameNStop = frameN  # exact frame index
+        # add timestamp to datafile
+        thisExp.timestampOnFlip(win, '{{ node.data.label }}.stopped')
+        {{ node.data.label }}.status = FINISHED
 {% endif %}
+
+if {{ node.data.label }}.status == STARTED and not waitOnFlip:
+    theseKeys = {{ node.data.label }}.getKeys(keyList={{ props.allowedKeys | default('None') | python_val }}, waitRelease=False)
+    _dict = {{ node.data.label }}.keysAsDict(theseKeys)
+    if len(_dict['name']) > 0:  # at least one key was pressed
+        {{ node.data.label }}.keys.extend(_dict['name'])  # storing all keys
+        {{ node.data.label }}.rt.extend(_dict['rt'])
+        # a response ends the routine
+        continueRoutine = False
+
+# ===== END CODE =====
+if {{ node.data.label }}.keys in ['', [], None]:  # No response was made
+    {{ node.data.label }}.keys = None
+thisExp.addData('{{ node.data.label }}.keys',{{ node.data.label }}.keys)
+if {{ node.data.label }}.keys != None:  # we had a response
+    thisExp.addData('{{ node.data.label }}.rt', {{ node.data.label }}.rt)
+{{ node.data.label }}.stop()
