@@ -185,17 +185,18 @@ def compile_experiment(
         return experiment
 
     elif compilation_target == CompilationTarget.JAVASCRIPT:
-        # Save JavaScript code to database
-        js_code = result.get('js', '')
-        experiment_update = ExperimentUpdate(psychojs_code=js_code)
+        # Save HTML code (with embedded JS) to database
+        html_code = result.get('html', '')
+        # We store the full HTML in psychojs_code field
+        experiment_update = ExperimentUpdate(psychojs_code=html_code)
         experiment = crud.update_experiment(
             session=session, db_experiment=experiment, experiment_in=experiment_update
         )
 
         # Return HTML + JS (not the full experiment model)
         return {
-            "html": result.get('html', ''),
-            "js": js_code,
+            "html": html_code,
+            "js": result.get('js', ''),
             "language": "javascript",
             "experiment_id": str(experiment.id),
             "experiment_name": experiment.name

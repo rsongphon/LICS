@@ -22,6 +22,23 @@ dependencies = [
     "sentry-sdk[fastapi]<2.0.0,>=1.40.6",
     "pyjwt<3.0.0,>=2.8.0",
     "paho-mqtt<3.0.0,>=2.0.0",
+    "pandas>=2.0.0",
+    "numpy>=1.24.0",
+    "json_tricks>=3.17.3",
+    "scipy>=1.10.0",
+    "pillow>=9.4.0",
+    "openpyxl>=3.1.0",
+    "pyyaml>=6.0",
+    "xmlschema>=2.0.0",
+    "astunparse",
+    "esprima",
+    "freetype-py",
+    "python-bidi",
+    "arabic-reshaper",
+    "markdown-it-py",
+    "requests",
+    "gitpython",
+    "python-gitlab",
 ]
 
 [tool.uv]

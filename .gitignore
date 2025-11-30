@@ -9,3 +9,6 @@ edge/config.ini
 __pycache__/
 *.pyc
 .env
+backend/static/experiment/
+reference_repos/
+backend/psychojs_test_output/

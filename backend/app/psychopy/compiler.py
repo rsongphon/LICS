@@ -125,7 +125,36 @@ class ExperimentCompiler:
         # Extract nodes and edges
         nodes = psyexp_data.get('react_flow', {}).get('nodes', [])
         edges = psyexp_data.get('react_flow', {}).get('edges', [])
-        component_props = psyexp_data.get('component_props', {})
+        
+        # Extract component properties
+        # Properties can be in:
+        # 1. psyexp_data.component_props[id].properties (nested)
+        # 2. psyexp_data.component_props[id] (direct)
+        # 3. node.data.properties (nested)
+        # 4. node.data (direct)
+        component_props_raw = psyexp_data.get('component_props', {})
+        
+        if component_props_raw:
+            # component_props exists, but check if properties are nested
+            component_props = {}
+            for node_id, props in component_props_raw.items():
+                if isinstance(props, dict) and 'properties' in props:
+                    # Unwrap nested properties
+                    component_props[node_id] = props['properties']
+                else:
+                    component_props[node_id] = props
+        else:
+            # Build component_props from node data
+            component_props = {}
+            for node in nodes:
+                node_id = node.get('id')
+                node_data = node.get('data', {})
+                
+                # Check if properties are nested under 'properties' key
+                if 'properties' in node_data:
+                    component_props[node_id] = node_data['properties']
+                elif node_data:
+                    component_props[node_id] = node_data
 
         # Build component relationship graph
         component_graph = self._build_component_graph(nodes, edges)
@@ -144,7 +173,7 @@ class ExperimentCompiler:
 
         # Generate code based on target
         if self.target == CompilationTarget.PYTHON:
-            return self._generate_python(experiment_name, components_code, touch_task_info)
+            return self._generate_python(experiment_name, components_code, touch_task_info, nodes, edges, component_props)
         elif self.target == CompilationTarget.JAVASCRIPT:
             return self._generate_javascript(experiment_name, components_code, nodes, edges, component_props)
         else:
@@ -224,13 +253,18 @@ class ExperimentCompiler:
             print(f"Error rendering component {node_id}: {e}")
             return ""
 
-    def _generate_python(self, experiment_name: str, components_code: List[str], touch_task_info: Dict) -> str:
+    def _generate_python(self, experiment_name: str, components_code: List[str], touch_task_info: Dict,
+                         nodes: List[Dict], edges: List[Dict], component_props: Dict) -> str:
         """Generate Python/PsychoPy code."""
+        # Group components into routines (now used for Python too)
+        routines = self._group_components_into_routines(nodes, edges, component_props)
+        
         main_template = self.env.get_template('experiment.py.j2')
 
         context = {
             'expName': experiment_name,
-            'components_code': components_code,
+            'components_code': components_code, # Legacy, kept for compatibility if needed
+            'routines': routines,
             'touch_task_info': touch_task_info,
         }
 
@@ -261,24 +295,32 @@ class ExperimentCompiler:
             'resources': resources,
         }
 
-        # Render HTML template
-        html_template = self.env.get_template('experiment.html.j2')
-        html_content = html_template.render(context)
-
         # Render JavaScript template
         js_template = self.env.get_template('experiment.js.j2')
         js_content = js_template.render(context)
+
+        # Add JS content to context for HTML embedding
+        context['js_content'] = js_content
+
+        # Render HTML template
+        html_template = self.env.get_template('experiment.html.j2')
+        html_content = html_template.render(context)
 
         return {
             'html': html_content,
             'js': js_content
         }
 
-    def _parse_js_component_code(self, code: str) -> Dict[str, str]:
+    def _parse_component_code(self, code: str) -> Dict[str, str]:
         """
-        Parse JavaScript component code into init/frame/end sections.
+        Parse component code into init/frame/end sections.
+        Supports both JavaScript (//) and Python (#) comment markers.
 
-        The template uses markers like // ===== INIT CODE ===== to delimit sections.
+        Markers:
+        INIT CODE: // ===== INIT CODE =====  or  # ===== INIT CODE =====
+        FRAME CODE: // ===== FRAME CODE =====  or  # ===== FRAME CODE =====
+        END CODE: // ===== END CODE =====  or  # ===== END CODE =====
+        
         Returns dict with 'init_code', 'frame_code', 'end_code' keys.
         """
         sections = {
@@ -290,26 +332,36 @@ class ExperimentCompiler:
         if not code:
             return sections
 
-        # Split by section markers (JavaScript comments)
+        # Split by lines
         lines = code.split('\n')
         current_section = None
         section_lines = {'init': [], 'frame': [], 'end': []}
 
         for line in lines:
             # Check for section markers
-            if '// ===== INIT CODE =====' in line:
+            if '===== INIT CODE =====' in line:
                 current_section = 'init'
                 continue  # Skip the marker line itself
-            elif '// ===== FRAME CODE =====' in line:
+            elif '===== FRAME CODE =====' in line:
                 current_section = 'frame'
                 continue
-            elif '// ===== END CODE =====' in line:
+            elif '===== END CODE =====' in line:
                 current_section = 'end'
                 continue
 
             # Add line to current section
             if current_section:
                 section_lines[current_section].append(line)
+            elif not current_section and line.strip():
+                 # If content appears before any marker, assume it's init code (backward compatibility)
+                 # But only if we haven't seen any markers yet. 
+                 # If the template has NO markers, this puts everything in 'init' which might be wrong 
+                 # for new templates, but correct for old ones that were just one block.
+                 # However, for the new structured templates, we expect markers.
+                 # Let's default to 'init' if no markers found at all, but if we are in a structured file
+                 # we should be careful. 
+                 # For now, let's append to 'init' if no section set.
+                 section_lines['init'].append(line)
 
         # Join lines for each section, preserving empty lines
         sections['init_code'] = '\n'.join(section_lines['init']).strip()
@@ -321,11 +373,8 @@ class ExperimentCompiler:
     def _group_components_into_routines(self, nodes: List[Dict], edges: List[Dict],
                                         component_props: Dict) -> List[Dict]:
         """
-        Group components into routines for PsychoJS Scheduler.
-
-        For Phase 2: Simple grouping - all components in one 'trial' routine.
-        For later phases: Respect 'routine' components and build proper hierarchy.
-
+        Group components into routines.
+        
         Returns:
             List of routine dicts with structure:
             [
@@ -335,9 +384,9 @@ class ExperimentCompiler:
                         {
                             'name': 'component_label',
                             'type': 'textstim',
-                            'init_code': '// initialization',
-                            'frame_code': '// per-frame update',
-                            'end_code': '// cleanup'
+                            'init_code': '...',
+                            'frame_code': '...',
+                            'end_code': '...'
                         },
                         ...
                     ]
@@ -373,23 +422,21 @@ class ExperimentCompiler:
             # Render the component template
             rendered_code = self._render_component(node, props)
 
-            # Parse into sections (for JavaScript target)
-            if self.target == CompilationTarget.JAVASCRIPT:
-                sections = self._parse_js_component_code(rendered_code)
-            else:
-                # For Python, use placeholder (not used in Python generation)
-                sections = {
-                    'init_code': rendered_code,
-                    'frame_code': '',
-                    'end_code': ''
-                }
+            # Parse into sections
+            sections = self._parse_component_code(rendered_code)
+
+            # Sanitize label to be valid variable name (same logic as _render_component)
+            label = node.get('data', {}).get('label', f"component_{node_id}")
+            label = "".join(x for x in label if x.isalnum() or x == "_")
+            if not label or label[0].isdigit():
+                label = f"component_{label}"
 
             component_info = {
-                'name': node.get('data', {}).get('label', f"component_{node_id}"),
+                'name': label,
                 'type': node_type,
-                'init_code': sections['init_code'] or '// Component initialization',
-                'frame_code': sections['frame_code'] or '// Component frame update',
-                'end_code': sections['end_code'] or '// Component cleanup',
+                'init_code': sections['init_code'] or f"# {label} initialization",
+                'frame_code': sections['frame_code'] or f"# {label} frame update",
+                'end_code': sections['end_code'] or f"# {label} cleanup",
             }
             components.append(component_info)
 

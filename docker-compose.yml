@@ -101,6 +101,7 @@ services:
     volumes:
       - ./backend:/app
       - /app/.venv
+      - ./reference_repos:/reference_repos
     env_file:
       - .env
     environment:

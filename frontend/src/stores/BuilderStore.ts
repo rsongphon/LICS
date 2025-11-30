@@ -1,151 +1,112 @@
-import {
-  addEdge,
-  applyEdgeChanges,
-  applyNodeChanges,
-  type Connection,
-  type Edge,
-  type EdgeChange,
-  type Node,
-  type NodeChange,
-  type OnConnect,
-  type OnEdgesChange,
-  type OnNodesChange,
-} from "reactflow"
-import { create } from "zustand"
+import { create } from 'zustand';
+import { ExperimentJSON } from '../types/psychopy';
+import * as builderApi from '../api/builderService';
 
-export interface BuilderState {
-  nodes: Node[]
-  edges: Edge[]
-  componentProps: Record<string, any>
-  selectedNode: Node | null
+interface BuilderState {
+  experiment: ExperimentJSON | null;
+  isLoading: boolean;
+  error: string | null;
 
-  onNodesChange: OnNodesChange
-  onEdgesChange: OnEdgesChange
-  onConnect: OnConnect
-  addNode: (node: Node) => void
-  setNodeProps: (nodeId: string, props: any) => void
-  setSelectedNode: (node: Node | null) => void
-  setExperimentData: (data: any) => void
-  resetStore: () => void
+  fetchExperiment: () => Promise<void>;
+  createExperiment: () => Promise<void>;
+  addRoutine: (name: string) => Promise<void>;
+  insertRoutineToFlow: (routineName: string, index: number) => Promise<void>;
+  addComponent: (routineName: string, componentType: string, componentName: string) => Promise<void>;
+  updateParam: (routineName: string, componentName: string, paramName: string, value: any) => Promise<void>;
+
+  activeRoutine: string | null;
+  setActiveRoutine: (name: string) => void;
+  activeComponent: { routine: string; name: string } | null;
+  setActiveComponent: (routine: string | null, name: string | null) => void;
 }
 
 export const useBuilderStore = create<BuilderState>((set, get) => ({
-  nodes: [],
-  edges: [],
-  componentProps: {},
-  selectedNode: null,
+  experiment: null,
+  isLoading: false,
+  error: null,
+  activeRoutine: null,
+  activeComponent: null,
 
-  onNodesChange: (changes: NodeChange[]) => {
-    const currentState = get()
-    const updatedNodes = applyNodeChanges(changes, currentState.nodes)
-
-    // Check if any nodes were removed
-    const removedNodeIds = changes
-      .filter((change) => change.type === 'remove')
-      .map((change) => change.id)
-
-    // Clear selectedNode if it was removed
-    const updatedSelectedNode =
-      currentState.selectedNode && removedNodeIds.includes(currentState.selectedNode.id)
-        ? null
-        : currentState.selectedNode
-
-    // Clean up componentProps for removed nodes
-    const updatedComponentProps = { ...currentState.componentProps }
-    removedNodeIds.forEach((id) => {
-      delete updatedComponentProps[id]
-    })
-
-    set({
-      nodes: updatedNodes,
-      selectedNode: updatedSelectedNode,
-      componentProps: updatedComponentProps,
-    })
+  setActiveRoutine: (name) => {
+    console.log('Setting active routine:', name);
+    set({ activeRoutine: name });
   },
-
-  onEdgesChange: (changes: EdgeChange[]) => {
-    set({
-      edges: applyEdgeChanges(changes, get().edges),
-    })
-  },
-
-  onConnect: (connection: Connection) => {
-    set({
-      edges: addEdge(connection, get().edges),
-    })
-  },
-
-  addNode: (node: Node) => {
-    set({
-      nodes: [...get().nodes, node],
-      // Initialize props if needed
-      componentProps: {
-        ...get().componentProps,
-        [node.id]: node.data || {},
-      },
-    })
-  },
-
-  setNodeProps: (nodeId: string, props: any) => {
-    set((state) => {
-      // Update componentProps
-      const updatedComponentProps = {
-        ...state.componentProps,
-        [nodeId]: { ...state.componentProps[nodeId], ...props },
-      }
-
-      // Also update the node's data in the nodes array to keep everything in sync
-      const updatedNodes = state.nodes.map((node) => {
-        if (node.id === nodeId) {
-          return {
-            ...node,
-            data: { ...node.data, ...props },
-            // Update position if x/y are in props
-            ...(props.x !== undefined || props.y !== undefined
-              ? {
-                position: {
-                  x: props.x ?? node.position.x,
-                  y: props.y ?? node.position.y,
-                },
-              }
-              : {}),
-          }
-        }
-        return node
-      })
-
-      // DO NOT update selectedNode here - it causes infinite loops!
-      // The PropertiesPanel will get updated node data from the nodes array
-      // through Zustand's reactive system when it accesses selectedNode
-      return {
-        componentProps: updatedComponentProps,
-        nodes: updatedNodes,
-      }
-    })
-  },
-
-  setSelectedNode: (node: Node | null) => {
-    set({ selectedNode: node })
-  },
-
-  setExperimentData: (data: any) => {
-    // Parse the loaded data into nodes/edges/props
-    // This assumes data structure matches what we save
-    if (data?.react_flow) {
-      set({
-        nodes: data.react_flow.nodes || [],
-        edges: data.react_flow.edges || [],
-        componentProps: data.component_props || {}, // Assuming we save props separately or extract them
-      })
+  setActiveComponent: (routine, name) => {
+    if (routine && name) {
+      set({ activeComponent: { routine, name } });
+    } else {
+      set({ activeComponent: null });
     }
   },
 
-  resetStore: () => {
-    set({
-      nodes: [],
-      edges: [],
-      componentProps: {},
-      selectedNode: null,
-    })
+  fetchExperiment: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const experiment = await builderApi.getExperiment();
+      // Set default active routine if none selected
+      const currentActive = get().activeRoutine;
+      let newActive = currentActive;
+      if (!newActive && experiment.flow && experiment.flow.length > 0) {
+        // Find first routine
+        const firstRoutine = experiment.flow.find(f => f.type === 'Routine');
+        if (firstRoutine) newActive = firstRoutine.name;
+      }
+      set({ experiment, isLoading: false, activeRoutine: newActive });
+    } catch (error) {
+      console.error(error);
+      set({ error: 'Failed to fetch experiment', isLoading: false });
+    }
   },
-}))
+
+  createExperiment: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      await builderApi.newExperiment();
+      await get().fetchExperiment();
+    } catch (error) {
+      console.error(error);
+      set({ error: 'Failed to create experiment', isLoading: false });
+    }
+  },
+
+  addRoutine: async (name) => {
+    try {
+      await builderApi.addRoutine(name);
+      await get().fetchExperiment();
+    } catch (error) {
+      console.error(error);
+      set({ error: 'Failed to add routine' });
+    }
+  },
+
+  insertRoutineToFlow: async (routineName, index) => {
+    try {
+      await builderApi.insertRoutineToFlow(routineName, index);
+      await get().fetchExperiment();
+    } catch (error) {
+      console.error(error);
+      set({ error: 'Failed to insert routine to flow' });
+    }
+  },
+
+  addComponent: async (routineName, componentType, componentName) => {
+    try {
+      await builderApi.addComponent(routineName, componentType, componentName);
+      await get().fetchExperiment();
+    } catch (error) {
+      console.error(error);
+      set({ error: 'Failed to add component' });
+    }
+  },
+
+  updateParam: async (routineName, componentName, paramName, value) => {
+    try {
+      await builderApi.updateParam(routineName, componentName, paramName, value);
+      // Optimistic update could be done here, but for now just refetch
+      await get().fetchExperiment();
+    } catch (error) {
+      console.error(error);
+      set({ error: 'Failed to update parameter' });
+    }
+  },
+}));

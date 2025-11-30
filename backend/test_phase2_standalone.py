@@ -64,7 +64,7 @@ def test_empty_experiment_javascript_compilation():
         assert "<!DOCTYPE html>" in html, "HTML should have DOCTYPE"
         assert "EmptyExperiment" in html, "HTML should contain experiment name"
         assert "psychojs" in html.lower(), "HTML should reference PsychoJS"
-        assert "<script src=\"https://unpkg.com/psychojs@" in html, "HTML should load PsychoJS library"
+        assert "pavlovia.org/lib/psychojs" in html, "HTML should load PsychoJS library"
         assert "preview-banner" in html, "HTML should have preview banner"
         assert "loading-screen" in html, "HTML should have loading screen"
 
@@ -80,8 +80,8 @@ def test_empty_experiment_javascript_compilation():
 
         print(f"  ✅ Compilation successful")
         print(f"  ✅ Result has correct structure (dict with 'html' and 'js' keys)")
-        print(f"  ✅ HTML length: {len(html)} characters")
-        print(f"  ✅ JS length: {len(js)} characters")
+        print(f"  ✅ HTML length: {len(result['html'])} characters")
+        print(f"  ✅ JS length: {len(result['js'])} characters")
         print(f"  ✅ HTML contains DOCTYPE, experiment name, PsychoJS references")
         print(f"  ✅ JS contains Scheduler, PsychoJS initialization, experiment flow")
         return True
@@ -131,6 +131,9 @@ def test_experiment_with_single_component():
         # Verify component appears in generated code
         assert "SingleComponentTest" in html, "HTML should contain experiment name"
         assert "SingleComponentTest" in js, "JS should contain experiment name"
+        
+        # Check for variable declaration
+        assert "let welcomeText;" in js, "JS should declare component variable by name"
 
         # Verify routine structure for single component
         assert "trialRoutineBegin" in js or "placeholderRoutineBegin" in js, "JS should have routine begin function"
@@ -256,16 +259,22 @@ def test_html_structure():
             '</html>',
             '<meta charset="utf-8">',
             '<title>HTMLTest</title>',
-            'psychojs.js',
+            # 'psychojs.js', # Removed as we use full URL now
             'pixi-sound.js',
             'preview-banner',
             'loading-screen',
-            'psychojs-target',
-            'experiment.js',
+            'root',  # PsychoJS target container
+            # 'experiment.js',  # No longer external
+            'const psychoJS = new PsychoJS',  # Embedded JS content
+            # 'pavlovia.org/lib/psychojs-2023.2.3.js',  # Pavlovia CDN (now in JS import)
+            'createjs.min.js',  # Required dependency
         ]
 
         missing = [elem for elem in required_elements if elem not in html]
         assert not missing, f"Missing HTML elements: {missing}"
+
+        # Check for module type
+        assert 'type="module"' in html, "Script should be type='module'"
 
         # Check CSS styles present
         assert '<style>' in html, "Should have style tag"
@@ -295,34 +304,50 @@ def test_javascript_scheduler_structure():
 
         compiler = ExperimentCompiler(target=CompilationTarget.JAVASCRIPT)
 
+        # Add a component to ensure routines are generated
         psyexp_data = {
-            'react_flow': {'nodes': [], 'edges': []},
+            'react_flow': {
+                'nodes': [
+                    {'id': 'test_text', 'type': 'text', 'data': {'label': 'text_1'}}
+                ], 
+                'edges': []
+            },
             'component_props': {}
         }
 
         result = compiler.compile("SchedulerTest", psyexp_data)
         js = result['js']
 
-        # Check essential Scheduler components
+        # Check for essential Scheduler components
         required_elements = [
-            'let psychoJS',
-            'let expName',
-            'let expInfo',
-            'flowScheduler',  # Can be 'const' or 'let'
-            'let globalClock',
-            'let routineClock',
-            'let routineTimer',
+            "const { core, data, sound, util, visual, hardware } = await import('https://pavlovia.org/lib/psychojs-2023.2.3.js');",
+            'const { PsychoJS } = core;',
+            'const { Window } = core;',
+            'const { Scheduler } = util;',
+            'const psychoJS = new PsychoJS',
+            'psychoJS.start',
+            'psychoJS.start',
+            'psychoJS.schedule(experimentInit)',
+            'flowScheduler.add(trialRoutineBegin)',
+            'flowScheduler.add(trialRoutineEachFrame)',
+            'flowScheduler.add(trialRoutineEnd)',
+            'flowScheduler.add(quitPsychoJS',
             'new Scheduler(psychoJS)',
             'function initPsychoJS()',
             'function experimentInit()',
             'function updateInfo()',
             'function quitPsychoJS',
             'psychoJS.start({',
-            'flowScheduler.start()',
-            'Scheduler.Event.NEXT',
+            'psychoJS.schedule(experimentInit)',
+            # 'psychoJS.schedule(psychoJS.gui.DlgFromDict',  # Dialog disabled for preview
         ]
 
+        # Check for placeholder text if no components
+        if 'Placeholder Routine' in js:
+            print("  ✅ Placeholder routine text found")
         missing = [elem for elem in required_elements if elem not in js]
+        if missing:
+            print("\nGenerated JS:\n" + js)
         assert not missing, f"Missing JS elements: {missing}"
 
         # Check for placeholder routine (empty experiment)
